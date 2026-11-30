@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>邀请供应商 · 会员端 · 会员端工作台精简改版 Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* dc-lite.js 内联（与仓库 ws-v13-demo/dc-lite.js 同一版本），使本页可独立打开 */
+(function(){'use strict';function DCLogic(props){this.props=props||{};this.state={};}DCLogic.prototype.setState=function(patch){var next=typeof patch==='function'?patch(this.state,this.props):patch;if(!next)return;var changed=false;for(var k in next){if(Object.prototype.hasOwnProperty.call(next,k)&&this.state[k]!==next[k]){changed=true;break;}}if(!changed)return;this.state=Object.assign({},this.state,next);if(this.__schedule)this.__schedule();};DCLogic.prototype.forceUpdate=function(){if(this.__schedule)this.__schedule();};window.DCLogic=DCLogic;var HOLE=/\{\{\s*([^}]+?)\s*\}\}/g;var WHOLE=/^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;var SVG_NS='http://www.w3.org/2000/svg';var BOOL_ATTRS={disabled:1,checked:1,selected:1,hidden:1,readonly:1,required:1,open:1};function lookup(path,scope){path=path.trim();if(path==='true')return true;if(path==='false')return false;if(path==='null')return null;if(/^-?\d+(\.\d+)?$/.test(path))return Number(path);if(/^'.*'$|^".*"$/.test(path))return path.slice(1,-1);var parts=path.split('.');var v=scope;for(var i=0;i<parts.length;i++){if(v==null)return undefined;v=v[parts[i]];}return v;}function interp(str,scope){return str.replace(HOLE,function(_,p){var v=lookup(p,scope);return v==null?'':String(v);});}function renderChildren(nodes,scope,parent,inSvg){for(var i=0;i<nodes.length;i++)renderNode(nodes[i],scope,parent,inSvg);}function renderNode(node,scope,parent,inSvg){if(node.nodeType===3){var t=node.nodeValue;parent.appendChild(document.createTextNode(t.indexOf('{{')>=0?interp(t,scope):t));return;}if(node.nodeType!==1)return;var tag=node.tagName.toLowerCase();if(tag==='template'&&node.getAttribute('data-sc')){var kind=node.getAttribute('data-sc');var kids=node.content?node.content.childNodes:node.childNodes;if(kind==='if'){var m=WHOLE.exec(node.getAttribute('value')||'');var val=m?lookup(m[1],scope):node.getAttribute('value');if(val)renderChildren(kids,scope,parent,inSvg);}else{var lm=WHOLE.exec(node.getAttribute('list')||'');var list=lm?lookup(lm[1],scope):null;var as=node.getAttribute('as')||'item';if(list&&list.length){for(var j=0;j<list.length;j++){var s=Object.create(scope);s[as]=list[j];s.$index=j;renderChildren(kids,s,parent,inSvg);}}}return;}if(tag==='helmet')return;var svg=inSvg||tag==='svg';var el=svg?document.createElementNS(SVG_NS,node.tagName):document.createElement(tag);var deferredValue;var attrs=node.attributes;for(var a=0;a<attrs.length;a++){var name=attrs[a].name,raw=attrs[a].value;if(name.indexOf('hint-')===0)continue;var wm=WHOLE.exec(raw);if(/^on[a-z]/.test(name)){var fn=wm?lookup(wm[1],scope):null;if(typeof fn==='function'){var ev=name.slice(2);(function(f){el.addEventListener(ev,function(e){f(e);});})(fn);}continue;}var v=wm?lookup(wm[1],scope):(raw.indexOf('{{')>=0?interp(raw,scope):raw);if(name==='value'&&(tag==='input'||tag==='select'||tag==='textarea')){deferredValue=v==null?'':String(v);continue;}if(BOOL_ATTRS[name]&&!svg){var on=wm?(!!v&&v!=='false'):true;if(on)el.setAttribute(name,'');if(name==='checked')el.checked=on;continue;}if(v===false&&!/^aria-/.test(name))continue;if(v==null)continue;el.setAttribute(name,typeof v==='boolean'?String(v):v);}if(tag==='template'){el.innerHTML=node.innerHTML;parent.appendChild(el);return;}renderChildren(node.childNodes,scope,el,svg&&tag!=='foreignobject');if(deferredValue!==undefined)el.value=deferredValue;parent.appendChild(el);}function keyOf(el,root){var path=[];var n=el;while(n&&n!==root){var p=n.parentNode;if(!p)break;path.unshift(Array.prototype.indexOf.call(p.childNodes,n));n=p;}return path.join('.');}function byKey(root,key){if(!key)return null;var n=root;var parts=key.split('.');for(var i=0;i<parts.length;i++){if(!n||!n.childNodes)return null;n=n.childNodes[Number(parts[i])];}return n||null;}function boot(){var src=document.getElementById('dc-src');var script=document.querySelector('script[data-dc-script]');var mount=document.getElementById('dc-mount');if(!src||!script||!mount)return;var tpl=src;tpl.content.querySelectorAll('helmet style, helmet link').forEach(function(n){document.head.appendChild(n.cloneNode(true));});mount.className='dc-mount';var Component=new Function('DCLogic',script.textContent+'\n;return Component;')(DCLogic);var inst=new Component({});var pending=false;function render(){pending=false;var vals=inst.renderVals?inst.renderVals():{};var active=document.activeElement;var focusKey=null,focusLabel=null,selS=null,selE=null;if(active&&mount.contains(active)){focusKey=keyOf(active,mount);focusLabel=active.getAttribute('aria-label');try{selS=active.selectionStart;selE=active.selectionEnd;}catch(e){}}var scrolls=[];mount.querySelectorAll('*').forEach(function(n){if(n.scrollTop>0||n.scrollLeft>0)scrolls.push([keyOf(n,mount),n.scrollTop,n.scrollLeft]);});var frag=document.createDocumentFragment();renderChildren(tpl.content.childNodes,vals,frag,false);mount.replaceChildren(frag);scrolls.forEach(function(s){var n=byKey(mount,s[0]);if(n&&n.nodeType===1){n.scrollTop=s[1];n.scrollLeft=s[2];}});if(focusKey!==null){var target=null;if(focusLabel)target=mount.querySelector('[aria-label="'+focusLabel.replace(/"/g,'\\"')+'"]');if(!target)target=byKey(mount,focusKey);if(target&&target.focus){target.focus({preventScroll:true});try{if(selS!=null)target.setSelectionRange(selS,selE);}catch(e){}}}}inst.__schedule=function(){if(pending)return;pending=true;requestAnimationFrame(render);};render();if(typeof inst.componentDidMount==='function')inst.componentDidMount();window.addEventListener('beforeunload',function(){if(typeof inst.componentWillUnmount==='function')inst.componentWillUnmount();});}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();})();
+</script>
+</head>
+<body>
+<template id="dc-src">
+<helmet>
+<style>
+.ai{--bg:#F4F7F7;--card:rgba(255,255,255,.76);--solid:#FFFFFF;--bd:rgba(15,23,42,.07);--tx1:#0F172A;--tx2:#566074;--tx3:#8A94A6;--brand:#0B7A70;--accent:#0B7A70;--info:#3B4BB8;--infobg:rgba(91,107,213,.12);
+ --g1:rgba(15,143,132,.20);--g2:rgba(63,196,181,.14);--g3:rgba(15,143,132,.10);--chip:rgba(15,23,42,.045);--chip2:rgba(15,23,42,.08);
+ --shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px rgba(15,23,42,.06);--grad:linear-gradient(120deg,#0B7A70 0%,#0F8F84 50%,#4CC1B3 100%);--gradText:linear-gradient(120deg,#075E56 0%,#0B7A70 55%,#0F8F84 100%);--gradBtn:linear-gradient(120deg,#075E56 0%,#0B7A70 100%);
+ --warn:#C2410C;--warnbg:rgba(234,88,12,.10);--up:#0B7A70;--grid:rgba(15,23,42,.045);--tip:#0F172A;--tiptx:#FFFFFF;--stopA:#0B7A70;--stopB:#0F8F84;--stopC:#4CC1B3;--rail:rgba(255,255,255,.62);--glow:rgba(15,143,132,.22)}
+.ai *{box-sizing:border-box}
+.ai a{color:var(--brand);text-decoration:none}
+.card{background:var(--card);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--bd);border-radius:18px;box-shadow:var(--shadow)}
+.gtext{background:var(--gradText);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--chip);border-radius:999px;padding:0 10px;line-height:24px;font-size:12px;color:var(--tx2);white-space:nowrap}
+.btn-ai{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--gradBtn);color:#FFFFFF;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;box-shadow:0 6px 18px var(--glow);white-space:nowrap}
+.btn-ghost{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:10px;background:var(--chip);color:var(--tx1);font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;white-space:nowrap}
+.btn-ghost:hover{background:var(--chip2)}
+.rb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border:0;border-radius:12px;background:transparent;color:var(--tx2);font-size:12px;font-family:inherit;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.rb:hover{background:var(--chip);color:var(--tx1)}
+.rb.on{background:var(--chip2);color:var(--tx1);font-weight:600}
+.rb.on .ric{color:var(--brand)}
+.pi{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:10px;font-size:14px;color:var(--tx1) !important;white-space:nowrap;transition:background-color .15s ease}
+.pi:hover{background:var(--chip)}
+.tag{flex:none;font-size:12px;line-height:18px;border-radius:4px;padding:0 5px}
+.orb{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#FFFFFF 0%,rgba(255,255,255,0) 38%),var(--grad);box-shadow:0 0 18px rgba(15,143,132,.45);flex:none;animation:orb 4s ease-in-out infinite}
+@keyframes orb{0%,100%{transform:scale(1);box-shadow:0 0 14px rgba(15,143,132,.35)}50%{transform:scale(1.06);box-shadow:0 0 24px rgba(15,143,132,.5)}}
+.num{font-family:'DIN Alternate','Bahnschrift','SF Pro Display','Helvetica Neue',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ai :focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:8px}
+.tabp{height:30px;padding:0 14px;border:0;border-radius:999px;font-size:14px;font-family:inherit;cursor:pointer;background:transparent;color:var(--tx2)}
+.tabp.on{background:var(--solid);color:var(--tx1);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:0 9px;line-height:22px;white-space:nowrap}
+.inp{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--bd);background:var(--solid);color:var(--tx1);font-size:14px;font-family:inherit;outline:none}
+.inp:focus{border-color:rgba(15,143,132,.5)}
+.inp[readonly]{background:var(--chip);color:var(--tx2)}
+textarea.inp{height:76px;padding:10px 12px;resize:none;line-height:1.6}
+.lab{display:block;font-size:12px;color:var(--tx2);margin:12px 0 6px}
+.step{border-radius:12px;background:var(--chip);padding:12px 14px}
+.step b{display:block;font-size:14px;margin:6px 0 2px}
+.step span{font-size:12px;color:var(--tx2);line-height:1.6}
+.k{width:22px;height:22px;border-radius:50%;background:var(--gradBtn);color:#fff;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
+.who{display:inline-block;font-size:11px;border-radius:4px;padding:0 6px;line-height:18px;background:var(--chip2);color:var(--tx2);margin-top:6px}
+.who.me{background:rgba(15,143,132,.12);color:var(--brand)}
+.faq details{border-top:1px solid var(--bd)}
+.faq details:first-child{border-top:0}
+.faq summary{cursor:pointer;font-weight:600;padding:9px 0;list-style:none;font-size:13px}
+.faq summary::-webkit-details-marker{display:none}
+.faq p{margin:0 0 10px;color:var(--tx2);font-size:12px;line-height:1.7}
+.pv{border:1px solid var(--bd);border-radius:14px;background:var(--solid);padding:18px 20px}
+.way{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--solid);cursor:pointer;text-align:left;font-family:inherit;color:var(--tx1);flex:1}
+.way.on{border-color:rgba(15,143,132,.4);background:rgba(15,143,132,.06)}
+.way b{display:block;font-size:14px}
+.way span{display:block;font-size:12px;color:var(--tx2);line-height:1.5;margin-top:2px}
+.radio{width:16px;height:16px;border-radius:50%;border:2px solid var(--bd);flex:none;margin-top:3px}
+.way.on .radio{border:5px solid var(--brand)}
+.poster{position:relative;border-radius:14px;overflow:hidden;background:var(--grad);color:#fff;padding:18px 18px 16px;width:280px;flex:none}
+.poster .pt{font-size:11px;opacity:.85;letter-spacing:.5px}
+.poster h4{margin:4px 0 10px;font-size:17px;line-height:1.35}
+.poster .pb{background:rgba(255,255,255,.92);color:var(--tx1);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.6}
+.poster .pb b{display:block;font-size:13px}
+.poster .qr{display:flex;align-items:center;gap:10px;margin-top:12px}
+.poster .qr .sq{width:72px;height:72px;border-radius:8px;background:#fff;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:6px;flex:none}
+.poster .qr .sq i{display:block;background:#0F172A;border-radius:1px}
+.poster .qr .sq i.o{background:transparent}
+.poster .qr span{font-size:12px;line-height:1.5}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--tx2);cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--brand);margin:0}
+@media (prefers-reduced-motion: reduce){.orb{animation:none}}
+</style>
+</helmet>
+<div data-prd-root="1" style="position: relative; display: flex; align-items: stretch; background: #F7F8FC">
+<div style="flex: 1 1 960px; min-width: 0; position: relative; z-index: 0; overflow: hidden">
+
+<div class="{{rootClass}}" style="position: relative; min-height: 1940px; background: var(--bg); color: var(--tx1); font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; font-size: 14px; overflow: hidden">
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
+    <div style="position: absolute; left: -160px; top: -220px; width: 720px; height: 620px; border-radius: 50%; background: var(--g1); filter: blur(90px)"></div>
+    <div style="position: absolute; right: -120px; top: -180px; width: 760px; height: 560px; border-radius: 50%; background: var(--g2); filter: blur(100px)"></div>
+    <div style="position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 40px 40px; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 46%); mask-image: linear-gradient(180deg, #000 0%, transparent 46%)"></div>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 24px; background: #1F2329; color: #FFFFFF; font-size: 14px">
+    <span style="font-weight: 600">原型演示 · 店铺 › 邀请供应商（会员端）</span>
+    <span style="color: #9BA5B9">两种邀请方式：手机号定向邀请 / 链接与海报通用邀请；右边是供应商打开后看到的页面预览，按手机号自动分「未入驻 / 已是卖家」；数据为示意</span>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: stretch; min-height: 1900px">
+    <div onMouseLeave="{{railLeave}}" style="position: relative; display: flex; flex: none; z-index: 40">
+    <nav aria-label="模块" style="width: 76px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 14px 8px; background: var(--rail); border-right: 1px solid var(--bd); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px)">
+      <div style="display: flex; justify-content: center; margin-bottom: 10px">
+        <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--gradBtn); display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 18px; font-weight: 700; box-shadow: 0 8px 20px rgba(15,143,132,.3)">采</div>
+      </div>
+      <template data-sc="for" list="{{rail}}" as="r" hint-placeholder-count="8">
+        <button onClick="{{r.pick}}" onMouseEnter="{{r.enter}}" aria-pressed="{{r.onStr}}" title="{{r.tip}}" class="{{r.cls}}">
+          <span class="ric" style="position: relative; display: inline-flex">
+            <template data-sc="if" value="{{r.ic_fav}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></template><template data-sc="if" value="{{r.ic_home}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg></template><template data-sc="if" value="{{r.ic_goods}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></template><template data-sc="if" value="{{r.ic_store}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4h4v4"/></svg></template><template data-sc="if" value="{{r.ic_mall}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></template><template data-sc="if" value="{{r.ic_mkt}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9a4 4 0 0 1 0 6"/><path d="M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></template><template data-sc="if" value="{{r.ic_order}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></template><template data-sc="if" value="{{r.ic_qym}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5v2.5H14z"/><path d="M20 14v6h-6"/></svg></template><template data-sc="if" value="{{r.ic_fin}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg></template><template data-sc="if" value="{{r.ic_data}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V7"/><path d="M17 16v-8"/></svg></template>
+            <template data-sc="if" value="{{r.dot}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: -3px; top: -2px; width: 7px; height: 7px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 2px var(--solid)"></span></template>
+          </span>
+          <span>{{r.name}}</span>
+        </button>
+      </template>
+      <button onClick="{{askAi}}" class="rb" style="margin-top: 12px; height: 64px" title="AI 助手（即将上线）"><span class="orb"></span><span class="gtext" style="font-weight: 600">AI 助手</span></button>
+    </nav>
+
+    <template data-sc="if" value="{{panelShow}}" hint-placeholder-val="{{ true }}">
+    <aside data-prd="menu" aria-label="二级菜单" style="{{asideStyle}}">
+      <div style="display: flex; align-items: center; gap: 6px; padding: 0 8px 12px">
+        <span style="font-size: 16px; font-weight: 600">{{panelTitle}}</span>
+        <template data-sc="if" value="{{panelHasHint}}" hint-placeholder-val="{{ false }}"><span class="chip">{{panelHint}}</span></template>
+        <button onClick="{{togglePin}}" title="{{pinLabel}}" aria-label="{{pinLabel}}" style="margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 8px; background: {{pinBg}}; color: {{pinColor}}; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9.5 4v16"/></svg></button>
+      </div>
+      <template data-sc="for" list="{{panelSections}}" as="s" hint-placeholder-count="2">
+        <div style="margin-bottom: 8px">
+          <template data-sc="if" value="{{s.hasTitle}}" hint-placeholder-val="{{ true }}"><div style="padding: 8px 10px 4px; font-size: 12px; color: var(--tx3)">{{s.title}}</div></template>
+          <template data-sc="for" list="{{s.items}}" as="it" hint-placeholder-count="3">
+            <a href="{{it.href}}" title="{{it.tip}}" class="pi"><span style="overflow: hidden; text-overflow: ellipsis">{{it.name}}</span><template data-sc="if" value="{{it.isNew}}" hint-placeholder-val="{{ false }}"><span class="tag" style="background: #C2410C; color: #FFFFFF; font-weight: 600">新</span></template><template data-sc="if" value="{{it.isRenamed}}" hint-placeholder-val="{{ false }}"><span class="tag" style="background: var(--chip2); color: var(--tx2)">改</span></template></a>
+          </template>
+        </div>
+      </template>
+    </aside>
+    </template>
+    </div>
+
+    <main style="flex: 1; min-width: 0; padding: 18px 28px 48px; position: relative">
+      <header style="display: flex; align-items: flex-end; gap: 16px; margin-bottom: 16px">
+        <div>
+          <div style="font-size: 12px; color: var(--tx3)">店铺 › 邀请供应商</div>
+          <h1 style="margin: 2px 0 0; font-size: 20px; font-weight: 600">邀请供应商开专供店</h1>
+          <div style="font-size: 12px; color: var(--tx2); margin-top: 4px">把你现在的自有供应商请到平台上开一家只对你可见的专供店。以后报价、改价、上新都在系统里确认，不用再在微信群里对表格。</div>
+        </div>
+        <div style="margin-left: auto; display: flex; gap: 8px">
+          <button onClick="{{dlManual}}" class="btn-ghost" style="background: var(--solid)">⤓ 下载供应商操作手册</button>
+          <a href="store-exclusive.html" class="btn-ghost" style="background: var(--solid); text-decoration: none">查看专供店铺 →</a>
+        </div>
+        <template data-sc="if" value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" style="position: absolute; right: 28px; top: 62px; z-index: 40; padding: 10px 14px; border-radius: 12px; background: var(--tip); color: var(--tiptx); font-size: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.2); white-space: nowrap">{{toastText}}</div></template>
+      </header>
+
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start">
+        <div>
+          <section data-prd="form" class="card" style="padding: 18px 20px; margin-bottom: 14px">
+            <div style="font-weight: 600; margin-bottom: 10px">选择邀请方式</div>
+            <div style="display: flex; gap: 10px; margin-bottom: 4px">
+              <template data-sc="for" list="{{ways}}" as="w" hint-placeholder-count="2">
+                <button onClick="{{w.pick}}" class="{{w.cls}}"><span class="radio"></span><span><b>{{w.t}}</b><span>{{w.d}}</span></span></button>
+              </template>
+            </div>
+
+            <template data-sc="if" value="{{isPhone}}" hint-placeholder-val="{{ true }}">
+            <div>
+              <label class="lab">供应商负责人手机号</label>
+              <input class="inp" aria-label="供应商手机号" inputmode="numeric" maxlength="11" placeholder="请输入 11 位手机号" value="{{phoneVal}}" onInput="{{onPhone}}">
+              <template data-sc="if" value="{{hasErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="font-size: 12px; color: var(--warn); margin-top: 6px">{{err}}</div></template>
+              <template data-sc="if" value="{{hasHint}}" hint-placeholder-val="{{ true }}"><div style="font-size: 12px; color: var(--tx3); margin-top: 6px">{{hint}}</div></template>
+              <label class="lab">给供应商的留言（选填，≤ 100 字）</label>
+              <textarea class="inp" aria-label="留言" maxlength="100" placeholder="例：老张，咱们年货节的米油礼盒还是走你这边，开个专供店以后报价直接在系统里确认，不用再对表格了。" onInput="{{onMsg}}">{{msgVal}}</textarea>
+              <div style="display: flex; align-items: center; gap: 8px; margin-top: 14px">
+                <span style="font-size: 12px; color: var(--tx3)">短信发出后 14 天内有效 · 演示：尾号双数视为已入驻</span>
+                <button onClick="{{send}}" class="btn-ai" style="margin-left: auto; height: 38px">发送邀请</button>
+              </div>
+              <template data-sc="if" value="{{sent}}" hint-placeholder-val="{{ false }}"><div role="status" style="margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(15,143,132,.1); color: var(--brand); font-size: 13px; line-height: 1.6"><b style="display: block">{{sentTitle}}</b>{{sentText}} <a href="store-exclusive.html">去专供店铺看「合作建立中」→</a></div></template>
+            </div>
+            </template>
+
+            <template data-sc="if" value="{{isLink}}" hint-placeholder-val="{{ false }}">
+            <div>
+              <div style="margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--infobg); color: var(--info); font-size: 12px; line-height: 1.6">链接和海报可以发给任何供应商，拿到链接的人都能打开；供应商注册或登录后自动和你建立「合作建立中」关系，报价仍需你审核。链接有效期 90 天，到期可重新生成。</div>
+              <label class="lab">分享链接</label>
+              <div style="display: flex; gap: 8px">
+                <input class="inp" aria-label="分享链接" readonly value="{{linkVal}}">
+                <button onClick="{{copyLink}}" class="btn-ai" style="height: 40px; flex: none">复制链接</button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; margin-top: 10px">
+                <label class="chk"><input type="checkbox" checked="{{withContact}}" onChange="{{toggleContact}}">链接带联系人</label>
+                <span style="font-size: 12px; color: var(--tx3)">勾选后供应商页面显示你的姓名和电话，方便对方直接联系</span>
+              </div>
+              <label class="lab">海报二维码</label>
+              <div style="display: flex; gap: 14px; align-items: flex-start">
+                <div class="poster">
+                  <div class="pt">采发发 · 专供店</div>
+                  <h4>杭州飞象福利科技<br>邀请你开专供店</h4>
+                  <div class="pb"><b>给自己的客户供货</b>一个客户一份供价 · 上新不用逐个重发 · 老客户直接找到你</div>
+                  <div class="qr"><div class="sq"><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i></i><i></i></div><span>长按识别<br>开通专供店<br><span style="opacity:.8">90 天内有效</span></span></div>
+                </div>
+                <div style="flex: 1; font-size: 12px; color: var(--tx2); line-height: 1.7">
+                  <div>发到供应商微信群或打印张贴，供应商扫码后打开右侧同一个页面。</div>
+                  <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px"><button onClick="{{dlPoster}}" class="btn-ghost" style="justify-content: flex-start; background: var(--solid)">⤓ 下载海报图片</button><button onClick="{{dlQr}}" class="btn-ghost" style="justify-content: flex-start; background: var(--solid)">⤓ 只下载二维码</button><button onClick="{{regen}}" class="btn-ghost" style="justify-content: flex-start; background: var(--solid)">↻ 重新生成链接（旧链接失效）</button></div>
+                  <div style="margin-top: 10px; color: var(--tx3)">已通过此链接建立关系：<b class="num" style="color: var(--tx1)">3</b> 家 · 打开 <b class="num" style="color: var(--tx1)">11</b> 次</div>
+                </div>
+              </div>
+            </div>
+            </template>
+          </section>
+
+          <section data-prd="steps" class="card" style="padding: 18px 20px; margin-bottom: 14px">
+            <div style="font-weight: 600; margin-bottom: 10px">发出后会发生什么</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+              <template data-sc="for" list="{{steps}}" as="s" hint-placeholder-count="4">
+                <div class="step"><span class="k">{{s.k}}</span><b>{{s.t}}</b><span>{{s.d}}</span><br><span class="{{s.whoCls}}">{{s.who}}</span></div>
+              </template>
+            </div>
+          </section>
+
+          <section data-prd="faq" class="card faq" style="padding: 6px 18px 4px">
+            <details open><summary>供应商要花钱吗？</summary><p>开店和报价不收费。订单服务费的规则以卖家入驻协议为准（待确认）。</p></details>
+            <details><summary>供应商会不会被平台其他会员看到？</summary><p>不会。专供店只对你可见，供应商不需要申请平台供货资质，也不参与平台货盘。</p></details>
+            <details><summary>手机号邀请和链接邀请有什么区别？</summary><p>手机号邀请是定向的：发短信给一个人，14 天有效，专供店铺列表里马上出现一张「合作建立中」卡片。链接 / 海报是通用的：谁拿到都能打开，90 天有效，供应商注册或登录后才出现卡片。</p></details>
+            <details><summary>供应商已经在给我供货了，为什么还要开店？</summary><p>现在的报价、改价、发货信息散在微信和表格里。开店后供应商每一次报价和变更都要经你确认，双方都能查到已确认的条件；年货节这种批量上新尤其省事。</p></details>
+          </section>
+        </div>
+
+        <section data-prd="preview" class="card" style="padding: 16px 18px 18px">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px">
+            <span style="font-weight: 600">供应商会看到</span>
+            <span class="chip">{{pvFrom}}</span>
+            <div role="tablist" style="margin-left: auto; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--chip)">
+              <template data-sc="for" list="{{modes}}" as="m" hint-placeholder-count="2"><button role="tab" aria-selected="{{m.sel}}" onClick="{{m.pick}}" class="{{m.cls}}">{{m.label}}</button></template>
+            </div>
+          </div>
+          <div class="pv">
+            <div style="display: flex; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--bd); margin-bottom: 14px"><span style="width: 26px; height: 26px; border-radius: 8px; background: var(--gradBtn); color: #fff; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; justify-content: center">采</span><b style="font-size: 13px">采发发 · 卖家</b><span style="font-size: 12px; color: var(--tx3)">专供店 · 给自己的客户供货</span><a href="#" style="margin-left: auto; font-size: 12px">{{pvLogin}}</a></div>
+            <div style="font-size: 12px; color: var(--brand); font-weight: 600">你的客户邀请你开专供店</div>
+            <div style="font-size: 22px; font-weight: 700; line-height: 1.3; margin: 4px 0 8px">{{orgName}}<br>想和你把供货生意做长久。</div>
+            <div style="font-size: 13px; color: var(--tx2); line-height: 1.7; margin-bottom: 12px">他们已经是采发发的会员，正在用这里给企业做福利商城。开一家只对他们可见的专供店，确认供哪些货、按什么价代发，以后上新、改价、对账都在一个地方。</div>
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px"><button class="btn-ai" style="height: 38px">{{pvCta}}</button><span style="font-size: 12px; color: var(--tx3)">{{pvCtaSub}}</span></div>
+
+            <div style="border-radius: 12px; background: var(--chip); padding: 12px 14px; margin-bottom: 14px">
+              <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px"><span style="width: 36px; height: 36px; border-radius: 10px; background: rgba(15,143,132,.14); color: var(--brand); font-weight: 700; display: inline-flex; align-items: center; justify-content: center">飞</span><div><b style="display: block; font-size: 14px">{{orgName}}</b><span style="font-size: 12px; color: var(--tx2)">采发发会员 · 阿里权益 · 企业已认证</span></div></div>
+              <div style="display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12px">
+                <template data-sc="if" value="{{pvShowContact}}" hint-placeholder-val="{{ true }}"><span style="color: var(--tx3)">联系人</span><span>王经理 · 138****2061</span></template>
+                <span style="color: var(--tx3)">邀请方式</span><span>{{pvWay}}</span>
+                <span style="color: var(--tx3)">有效期</span><span><span class="pill" style="background: var(--warnbg); color: var(--warn)">{{pvExp}}</span></span>
+              </div>
+              <template data-sc="if" value="{{hasMsg}}" hint-placeholder-val="{{ true }}"><div style="margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--solid); font-size: 12px; color: var(--tx2)">对方留言：<b style="color: var(--tx1)">「{{msgShow}}」</b></div></template>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px">
+              <template data-sc="for" list="{{points}}" as="p" hint-placeholder-count="3"><div><div class="gtext" style="font-size: 11px; font-weight: 700">{{p.n}}</div><b style="display: block; font-size: 13px; margin: 2px 0 3px">{{p.t}}</b><span style="font-size: 12px; color: var(--tx2); line-height: 1.6">{{p.d}}</span></div></template>
+            </div>
+
+            <div style="font-weight: 600; font-size: 13px; margin-bottom: 6px">先说清楚的几件事</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; font-size: 12px; color: var(--tx2); line-height: 1.6">
+              <div style="border-radius: 10px; border: 1px solid var(--bd); padding: 8px 10px"><b style="color: var(--tx1); display: block">专供店不是平台货盘</b>只对邀请你的客户可见；不需要申请平台供货资质。</div>
+              <div style="border-radius: 10px; border: 1px solid var(--bd); padding: 8px 10px"><b style="color: var(--tx1); display: block">这一期只做工具和信息流</b>报价、确认、改价在系统里；付款、对账仍按现有方式，平台不经手资金。</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--tx1); color: #fff"><div><b style="display: block; font-size: 14px">{{orgName}} 在等你的报价</b><span style="font-size: 12px; color: #B8C2C0">{{pvExp}} · 接受后 1 个工作日内可开始供货</span></div><button class="btn-ai" style="margin-left: auto; height: 34px">{{pvCta}}</button></div>
+            <div style="margin-top: 10px; font-size: 12px; color: var(--tx3); text-align: center">不清楚怎么操作？<a href="#" onClick="{{dlManual}}">下载供应商操作手册</a></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</div>
+<aside data-prd-panel="1" aria-label="PRD 说明" style="flex: 0 0 520px; position: relative; background: #F7F8FC; border-left: 1px dashed #A9B1E6; font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; color: #1F2329; font-size: 13px">
+  <div style="padding: 16px 18px 14px; border-bottom: 1px solid #E3E6F5">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #5B6BD5; border-radius: 4px; padding: 2px 6px; letter-spacing: 0.5px">PRD</span>
+      <span style="font-size: 15px; font-weight: 600">{{prdTitle}}</span>
+      <button onClick="{{prdToggleLines}}" style="margin-left: auto; height: 28px; padding: 0 10px; border: 1px solid #C9CEF0; border-radius: 6px; background: #FFFFFF; color: #3B4BB8; font-size: 12px; cursor: pointer">{{prdLinesLabel}}</button>
+    </div>
+    <div style="margin-top: 8px; font-size: 12px; color: #646A73; line-height: 1.7">{{prdIntro}}</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 11px">
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #EEF2FF; color: #3B4BB8">交互</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #E8F6F4; color: #0B6E66">数据</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #F2F3F5; color: #1F2329">规则</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #F5EDF7; color: #7A2E78">埋点</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #FFF1E8; color: #B54708">待确认</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #E9F0FB; color: #1F4E9A">字段</span>
+      <span style="color: #646A73; line-height: 18px">· 鼠标停在卡片上高亮对应区域</span>
+    </div>
+  </div>
+  <div data-prd-cards="1" style="position: relative; height: {{prdPanelH}}px">
+    <template data-sc="for" list="{{prdCardList}}" as="c" hint-placeholder-count="4">
+      <div data-prd-card="{{c.k}}" onMouseEnter="{{c.enter}}" onMouseLeave="{{c.leave}}" style="{{c.style}}">
+        <div style="display: flex; align-items: center; gap: 8px"><span style="flex: none; width: 20px; height: 20px; border-radius: 50%; background: #5B6BD5; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{c.no}}</span><span style="font-size: 14px; font-weight: 600">{{c.title}}</span></div>
+        <template data-sc="if" value="{{c.unanchored}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 4px; font-size: 11px; color: #8F959E">{{c.hint}}</div></template>
+        <template data-sc="for" list="{{c.secs}}" as="x" hint-placeholder-count="2">
+          <div>
+            <template data-sc="if" value="{{x.isText}}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 8px; margin-top: 8px"><span style="{{x.tagStyle}}">{{x.label}}</span><span style="flex: 1; min-width: 0; font-size: 12px; line-height: 1.7; color: #33373D; white-space: pre-line">{{x.text}}</span></div></template>
+            <template data-sc="if" value="{{x.isTable}}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 10px">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><span style="{{x.tagStyle}}">{{x.label}}</span><span style="font-size: 12px; color: #646A73">{{x.caption}}</span></div>
+                <div role="table" style="border: 1px solid #E3E6F5; border-radius: 8px; overflow: hidden">
+                  <div role="row" style="display: grid; grid-template-columns: 104px minmax(0, 1fr) 118px; gap: 8px; padding: 6px 10px; background: #F4F6FD; font-size: 11px; font-weight: 600; color: #3B4BB8"><span>字段</span><span>口径</span><span>来源</span></div>
+                  <template data-sc="for" list="{{x.rows}}" as="r" hint-placeholder-count="3"><div role="row" style="display: grid; grid-template-columns: 104px minmax(0, 1fr) 118px; gap: 8px; padding: 7px 10px; border-top: 1px solid #EEF0F6; font-size: 12px; line-height: 1.6"><span style="font-weight: 600; color: #1F2329">{{r.f}}</span><span style="color: #33373D">{{r.d}}</span><span style="color: #646A73; overflow-wrap: anywhere">{{r.s}}</span></div></template>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</aside>
+<div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; z-index: 90">
+  <template data-sc="for" list="{{prdLineList}}" as="ln" hint-placeholder-count="0"><div style="display: contents"><div style="{{ln.box}}"></div><div style="{{ln.s1}}"></div><div style="{{ln.s2}}"></div><div style="{{ln.s3}}"></div><div style="{{ln.dot}}"></div></div></template>
+</div>
+</div>
+</template>
+<div id="dc-mount"></div>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1960,"height":1900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mod: 'store', way: 'phone', mode: 'new', modeManual: false, phone: '', msg: '', err: '', sent: null, toast: '', withContact: true, pinned: false, hoverMod: '' };
+  }
+
+  menuData() {
+    return [
+      { id: 'fav', name: '常用', hint: '可自定义', sections: [ { items: [ { n: '资源广场', href: '#' }, { n: '代发订单' }, { n: '售后管理', isNew: true }, { n: '我的商城' } ] } ] },
+      { id: 'home', name: '工作台', link: true },
+      { id: 'goods', name: '商品', hint: '平台选货', sections: [ { t: '选货', items: [ { n: '资源广场', href: '#', renamed: true }, { n: '挑选商品' }, { n: '本地生活', renamed: true } ] }, { t: '变更通知', items: [ { n: '商品变更', renamed: true } ] } ] },
+      { id: 'store', name: '店铺', hint: '我的 · 专供', sections: [ { t: '店铺', items: [ { n: '我的店铺', isNew: true, href: 'store-mine.html' }, { n: '专供店铺', isNew: true, href: 'store-exclusive.html' }, { n: '邀请供应商', isNew: true, href: 'invite-landing.html' } ] } ] },
+      { id: 'mall', name: '商城', sections: [ { t: '商城管理', items: [ { n: '我的商城' }, { n: '我的礼包' }, { n: '扩展应用', renamed: true } ] } ] },
+      { id: 'mkt', name: '营销', sections: [ { t: '名片营销', items: [ { n: '我的名片' }, { n: '数据监测' }, { n: '名片设置' } ] }, { t: '卡券营销', items: [ { n: '卡券兑换' }, { n: '卡券推广' }, { n: '卡券营销' } ] } ] },
+      { id: 'order', name: '订单', sections: [ { t: '商城订单', items: [ { n: '订单管理' }, { n: '服务订单' }, { n: '下单提醒' } ] }, { t: '代发', items: [ { n: '批量下单', renamed: true }, { n: '代发订单', renamed: true } ] }, { t: '售后理赔', items: [ { n: '售后管理', isNew: true }, { n: '理赔管理', isNew: true }, { n: '退货地址设置' }, { n: '售后代运营', renamed: true } ] }, { t: '猫超集采', items: [ { n: '集采报价' }, { n: '集采订单', renamed: true } ] } ] },
+      { id: 'qym', name: '企业码', sections: [ { t: '服务企业', items: [ { n: '企业管理' }, { n: '员工管理' }, { n: '费控管理' }, { n: '额度发放' } ] }, { t: '订单中心', items: [ { n: '消费记录' }, { n: '企业码发票', renamed: true }, { n: '发票汇总' } ] } ] },
+      { id: 'fin', name: '财务', sections: [ { t: '平台财务', items: [ { n: '账户管理' }, { n: '发票管理' }, { n: '集采财务' }, { n: '营业额申报' } ] }, { t: '商城财务', items: [ { n: '短信管理' }, { n: '额度管理' }, { n: '额度明细' }, { n: '开票审核' }, { n: '微信支付配置' } ] }, { t: '交易明细', items: [ { n: '服务交易明细' }, { n: '代发交易明细', renamed: true }, { n: '商品交易明细' } ] } ] },
+      { id: 'data', name: '数据', sections: [ { items: [ { n: '经营分析', isNew: true, href: 'biz.html' }, { n: '订单分析' }, { n: '用户分析' }, { n: '订单明细' } ] } ] }
+    ];
+  }
+
+  flash(t) { clearTimeout(this._t); this.setState({ toast: t }); this._t = setTimeout(() => this.setState({ toast: '' }), 2600); }
+
+  railVals(pinned, floatMod) {
+    return { panelShow: pinned || !!floatMod,
+      railLeave: () => { if (this.state.hoverMod) this.setState({ hoverMod: '' }); },
+      togglePin: () => this.setState({ pinned: !this.state.pinned, hoverMod: '', mod: this.state.hoverMod || this.state.mod }),
+      pinLabel: pinned ? '收起菜单' : '固定展开', pinBg: pinned ? 'var(--chip)' : 'rgba(15,143,132,.12)', pinColor: pinned ? 'var(--tx2)' : 'var(--brand)' };
+  }
+
+  pageVals() {
+    const st = this.state;
+    const modIds = ['fav', 'home', 'goods', 'store', 'mall', 'mkt', 'order', 'qym', 'fin', 'data'];
+    const MD = this.menuData();
+    const pinned = st.pinned;
+    const floatMod = !pinned && st.hoverMod ? st.hoverMod : '';
+    const curMod = floatMod || st.mod;
+    const rail = MD.map((g) => {
+      const on = g.id === st.mod;
+      const r = { name: g.name, tip: g.hint ? g.name + '（' + g.hint + '）' : g.name, onStr: on ? 'true' : 'false', cls: on ? 'rb on' : 'rb',
+        dot: g.id !== 'fav' && (g.sections || []).some((s) => s.items.some((it) => it.isNew)),
+        pick: () => this.setState({ mod: g.id, pinned: true, hoverMod: '' }), enter: () => { if (!this.state.pinned) this.setState({ hoverMod: g.id }); } };
+      modIds.forEach((k) => { r['ic_' + k] = k === g.id; });
+      return r;
+    });
+    const mk = (arr) => arr.map((it) => ({ name: it.n, href: it.href || '#', tip: it.tip || it.n, isNew: !!it.isNew, isRenamed: !!it.renamed }));
+    const curG = MD.find((g) => g.id === curMod) || MD[1];
+    const panelSections = curG.link ? [{ title: '常用', hasTitle: true, items: mk(MD[0].sections[0].items) }] : curG.sections.map((s) => ({ title: s.t || '', hasTitle: !!s.t, items: mk(s.items) }));
+
+    const isPhone = st.way === 'phone';
+    const ph = st.phone || '';
+    const auto = /^1\d{10}$/.test(ph) ? (Number(ph.slice(-1)) % 2 === 0 ? 'exist' : 'new') : null;
+    const mode = st.modeManual ? st.mode : (auto || st.mode);
+    const isNew = mode === 'new';
+    const orgName = '杭州飞象福利科技';
+    const defMsg = '老张，咱们年货节的米油礼盒还是走你这边，开个专供店以后报价直接在系统里确认，不用再对表格了。';
+    const msg = st.msg;
+    const ways = [
+      { id: 'phone', t: '手机号定向邀请', d: '发短信给供应商负责人，14 天有效，列表里马上出现「合作建立中」' },
+      { id: 'link', t: '链接 / 海报通用邀请', d: '复制链接或下载海报，一次发给多家供应商，90 天有效' }
+    ].map((w) => ({ ...w, cls: st.way === w.id ? 'way on' : 'way', pick: () => this.setState({ way: w.id, sent: null, err: '' }) }));
+    const steps = [
+      { k: '1', t: isNew ? '注册并完成企业认证' : '登录卖家后台', d: isNew ? '用手机号注册，上传营业执照完成认证；认证通过后自动开通专供店。' : '在「客户关系 › 合作邀请 › 合作申请」里找到这条邀请，状态「待我报价」。', who: '供应商', whoCls: 'who' },
+      { k: '2', t: '选商品、填代发价、设有效期', d: '从他的商品里选给你供的货，填含税一件代发价和合作有效期，提交。', who: '供应商', whoCls: 'who' },
+      { k: '3', t: '你审核价格和主图', d: '在「专供店铺」里逐件确认。通过的进入资源广场；驳回会把原因告诉供应商。', who: '你', whoCls: 'who me' },
+      { k: '4', t: '上架、代发、看数据', d: '把商品上架到福利商城或直接代发下单；在店铺详情看已铺商城和订单。', who: '你', whoCls: 'who me' }
+    ];
+    const points = [
+      { n: '01', t: '上新不用逐个重发', d: '商品资料更新并发布后，客户打开店铺就能看到新商品。' },
+      { n: '02', t: '一个客户一份供价', d: '同一份商品资料，给每个客户单独维护代发价；客户只看到给他的。' },
+      { n: '03', t: '老客户直接找到你', d: '确认合作后进入客户的「专供店铺」列表，选品、上架、代发都有固定入口。' }
+    ];
+    const modes = [['new', '未入驻卖家'], ['exist', '已是平台卖家']].map((m) => ({ label: m[1], sel: mode === m[0] ? 'true' : 'false', cls: mode === m[0] ? 'tabp on' : 'tabp', pick: () => this.setState({ mode: m[0], modeManual: true }) }));
+    return {
+      rootClass: 'ai', rail, panelSections, panelTitle: curG.link ? '工作台' : curG.name, panelHint: curG.hint || '', panelHasHint: !!curG.hint && !curG.link,
+      asideStyle: pinned ? 'width: 212px; flex: none; padding: 18px 12px; border-right: 1px solid var(--bd); background: var(--rail); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px)' : 'position: absolute; left: 76px; top: 10px; z-index: 45; width: 220px; padding: 14px 10px 8px; border-radius: 16px; background: var(--solid); border: 1px solid var(--bd); box-shadow: 0 20px 48px rgba(15,23,42,.16)',
+      ...this.railVals(pinned, floatMod),
+      askAi: () => this.flash('AI 助手即将上线'),
+      toastOn: !!st.toast, toastText: st.toast,
+      ways, isPhone, isLink: !isPhone,
+      phoneVal: ph, msgVal: msg,
+      onPhone: (e) => this.setState({ phone: (e && e.target ? e.target.value : '').replace(/\D/g, ''), err: '', modeManual: false, sent: null }),
+      onMsg: (e) => this.setState({ msg: e && e.target ? e.target.value : '' }),
+      err: st.err, hasErr: !!st.err,
+      hasHint: !st.err && !!auto, hint: auto === 'exist' ? '该手机号已是平台卖家，将邀请进入其卖家后台「合作申请」' : (auto === 'new' ? '该手机号还不是平台卖家，将发送入驻邀请' : ''),
+      send: () => {
+        if (!/^1\d{10}$/.test(ph)) { this.setState({ err: '请输入 11 位手机号' }); return; }
+        const masked = ph.slice(0, 3) + '****' + ph.slice(7);
+        const ex = auto === 'exist';
+        this.setState({ err: '', sent: { title: ex ? '已通知卖家，等待确认' : '已发送入驻邀请', text: ex ? '手机号 ' + masked + ' 已是平台卖家。已发短信并进入其后台「合作申请」；卖家接受并报价后变成正式专供店。' : '手机号 ' + masked + ' 还不是平台卖家。已发送入驻短信，卖家完成注册、认证并开专供店后自动建立专供关系。' } });
+      },
+      sent: !!st.sent, sentTitle: st.sent ? st.sent.title : '', sentText: st.sent ? st.sent.text : '',
+      linkVal: 'https://s.88buys.com/i/7kQ2Xw' + (st.withContact ? '?c=1' : ''),
+      copyLink: () => this.flash('链接已复制，可发到供应商微信群'),
+      withContact: !!st.withContact, toggleContact: () => this.setState({ withContact: !this.state.withContact }),
+      dlPoster: () => this.flash('海报图片已生成（示意）'), dlQr: () => this.flash('二维码已下载（示意）'), dlManual: () => this.flash('《供应商开专供店操作手册》PDF 下载（示意）'),
+      regen: () => this.flash('已生成新链接，旧链接和海报失效'),
+      steps, points, modes, orgName,
+      hasMsg: isPhone, msgShow: msg || defMsg,
+      pvFrom: isPhone ? '短信链接打开的页面' : '扫码 / 链接打开的页面',
+      pvShowContact: isPhone || !!st.withContact,
+      pvWay: isPhone ? '定向邀请 · 短信' : '通用链接 / 海报',
+      pvExp: isPhone ? '剩 14 天' : '剩 90 天',
+      pvLogin: isNew ? '已有账号？登录' : '登录卖家后台',
+      pvCta: isNew ? '注册并开通专供店 →' : '登录后去「合作申请」接受 →',
+      pvCtaSub: isNew ? '约 5 分钟：注册 → 企业认证 → 选商品报价；不需要先申请平台供货' : '邀请已进入你的「客户关系 › 合作邀请 › 合作申请」'
+    };
+  }
+
+  prdMeasure() {
+    const root = document.querySelector('[data-prd-root]');
+    const box = document.querySelector('[data-prd-cards]');
+    if (!root || !box) return;
+    const rb = root.getBoundingClientRect();
+    const sc = root.offsetWidth ? rb.width / root.offsetWidth : 1;
+    const bb = box.getBoundingClientRect();
+    const A = {};
+    document.querySelectorAll('[data-prd]').forEach((el) => { const b = el.getBoundingClientRect(); if (b.width < 2 || b.height < 2) return; A[el.getAttribute('data-prd')] = { x: (b.left - rb.left) / sc, y: (b.top - rb.top) / sc, w: b.width / sc, h: b.height / sc }; });
+    const H = {};
+    document.querySelectorAll('[data-prd-card]').forEach((el) => { H[el.getAttribute('data-prd-card')] = el.offsetHeight; });
+    const PX = (bb.left - rb.left) / sc, CY = (bb.top - rb.top) / sc;
+    const key = JSON.stringify([A, H, Math.round(PX), Math.round(CY)]);
+    if (key !== this._prdKey) { this._prdKey = key; this.setState({ prdA: A, prdH: H, prdPX: PX, prdCY: CY }); }
+  }
+  componentDidMount() { this.prdMeasure(); this._prdT = setInterval(() => this.prdMeasure(), 500); }
+  componentWillUnmount() { clearInterval(this._prdT); }
+  renderVals() { return Object.assign(this.pageVals(), this.prdVals()); }
+  prdVals() {
+    const st = this.state;
+    const A = st.prdA || {}, H = st.prdH || {};
+    const PX = st.prdPX || 0, CY = st.prdCY || 0;
+    const focus = st.prdFocus || '';
+    const cards = this.prdCards();
+    const withA = cards.filter((c) => A[c.k]).sort((a, b) => A[a.k].y - A[b.k].y);
+    const noA = cards.filter((c) => !A[c.k]);
+    const order = withA.concat(noA);
+    let y = 0; const pos = {};
+    order.forEach((c) => { const want = A[c.k] ? Math.max(0, A[c.k].y - CY - 4) : y; const top = Math.max(want, y); pos[c.k] = top; y = top + (H[c.k] || 150) + 12; });
+    const C1 = '#5B6BD5';
+    const showLines = st.prdLines !== false;
+    const prdLineList = !showLines ? [] : withA.map((c) => {
+      const a = A[c.k]; const op = focus ? (focus === c.k ? 1 : 0.15) : 0.6; const w = focus === c.k ? 2 : 1.5; const dash = w + 'px dashed ' + C1;
+      const ax = a.x + a.w + 4, ay = a.y + Math.min(a.h / 2, 24); const gx = PX - 16, cy = CY + pos[c.k] + 20;
+      return { box: 'position: absolute; left: ' + (a.x - 4) + 'px; top: ' + (a.y - 4) + 'px; width: ' + (a.w + 8) + 'px; height: ' + (a.h + 8) + 'px; border: ' + dash + '; border-radius: 8px; box-sizing: border-box; opacity: ' + op,
+        s1: 'position: absolute; left: ' + Math.min(ax, gx) + 'px; top: ' + ay + 'px; width: ' + Math.abs(gx - ax) + 'px; border-top: ' + dash + '; opacity: ' + op,
+        s2: 'position: absolute; left: ' + gx + 'px; top: ' + Math.min(ay, cy) + 'px; height: ' + Math.abs(cy - ay) + 'px; border-left: ' + dash + '; opacity: ' + op,
+        s3: 'position: absolute; left: ' + gx + 'px; top: ' + cy + 'px; width: ' + (PX - gx) + 'px; border-top: ' + dash + '; opacity: ' + op,
+        dot: 'position: absolute; left: ' + (ax - 4) + 'px; top: ' + (ay - 4) + 'px; width: 8px; height: 8px; border-radius: 50%; background: ' + C1 + '; opacity: ' + op };
+    });
+    const TAG = { '交互': ['#EEF2FF', '#3B4BB8'], '数据': ['#E8F6F4', '#0B6E66'], '规则': ['#F2F3F5', '#1F2329'], '埋点': ['#F5EDF7', '#7A2E78'], '待确认': ['#FFF1E8', '#B54708'], '字段': ['#E9F0FB', '#1F4E9A'] };
+    const nums = {}; order.forEach((c, i) => { nums[c.k] = i + 1; });
+    return {
+      prdTitle: this.prdTitle(), prdIntro: this.prdIntro(),
+      prdCardList: order.map((c) => { const on = focus === c.k;
+        return { k: c.k, no: String(nums[c.k]), title: c.title, unanchored: !A[c.k], hint: c.hide || '当前界面未显示这个区域',
+          secs: c.secs.map((x) => { const isT = !Array.isArray(x); const lab = isT ? (x.label || '字段') : x[0]; const tg = TAG[lab] || TAG['规则'];
+            return { isText: !isT, isTable: isT, label: lab, text: isT ? '' : x[1], caption: isT ? (x.caption || '') : '', rows: isT ? x.rows.map((r) => ({ f: r[0], d: r[1], s: r[2] || '' })) : [], tagStyle: 'flex: none; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 20px; background: ' + tg[0] + '; color: ' + tg[1] }; }),
+          enter: () => this.setState({ prdFocus: c.k }), leave: () => this.setState({ prdFocus: '' }),
+          style: 'position: absolute; left: 16px; right: 16px; top: ' + pos[c.k] + 'px; background: #FFFFFF; border-radius: 10px; padding: 12px 14px; box-sizing: border-box; border: 1px solid ' + (on ? C1 : '#E3E6F5') + '; box-shadow: ' + (on ? '0 4px 14px rgba(91,107,213,0.18)' : 'none') }; }),
+      prdLineList, prdPanelH: String(Math.max(y + 24, 400)),
+      prdToggleLines: () => this.setState({ prdLines: st.prdLines === false }), prdLinesLabel: showLines ? '隐藏连线' : '显示连线'
+    };
+  }
+
+  prdTitle() { return "会员端 · 邀请供应商"; }
+  prdIntro() { return "补需求 I10–I14：「邀请供应商」升级为独立页，两种邀请方式（手机号定向 / 链接与海报通用），右侧实时预览供应商打开后看到的落地页。供应商看到的页面由卖家侧承接，文案以本页预览为准；原专供店铺页的邀请弹窗保留为快捷入口。"; }
+  prdBaseCards() { return [
+    { k: 'form', title: '邀请方式', secs: [
+      ['交互', '两个单选：手机号定向邀请（默认）/ 链接与海报通用邀请。切换后下方表单和右侧预览同步变化。'],
+      ['规则', '手机号定向：11 位校验；输入完整后按手机号实时提示「已是平台卖家 / 还不是」；留言选填 ≤ 100 字；发送后 14 天有效，专供店铺列表立即出现「合作建立中」卡片（需求 I1–I4）。同一手机号 14 天内已有未处理邀请时提示不重复发送。'],
+      ['规则', '链接 / 海报通用：每个会员一条长期链接（90 天有效，可重新生成，旧链接失效）；「链接带联系人」勾选后供应商页面显示邀请人姓名和电话。供应商通过链接注册或登录后才建立「合作建立中」关系，不预生成卡片。海报由系统按模板生成，含会员名、三个卖点、二维码。'],
+      ['规则', '会员未完成企业认证时两种方式都置灰并提示先认证（需求 D4）。'],
+      { label: '字段', caption: '邀请记录', rows: [['inviteId', '手机号邀请每次生成；通用链接每个会员一条，重新生成时更新', '买家侧·邀请'], ['类型', 'phone / link', '买家侧·邀请'], ['手机号', '定向邀请的目标，脱敏后用于卡片名称', '买家侧·邀请'], ['留言', '定向邀请可填，≤ 100 字', '买家侧·邀请'], ['带联系人', '通用链接的开关', '买家侧·邀请'], ['有效期', '定向 14 天 / 通用 90 天', '买家侧·邀请'], ['打开次数 / 建立数', '通用链接的统计，展示在海报旁', '卖家侧·落地页埋点回传']] },
+      ['埋点', 'invite_send(type = phone, is_seller, has_msg)、invite_link_copy、invite_poster_download、invite_link_regen、invite_manual_download。'],
+      ['待确认', '通用链接有效期 90 天与定向 14 天是否统一；通用链接是否限制建立数量；海报模板是否允许会员换图。'] ] },
+    { k: 'steps', title: '发出后会发生什么', secs: [
+      ['规则', '四步固定文案，前两步标「供应商」、后两步标「你」；第一步按「未入驻 / 已是卖家」切换。对应需求 I2、I3 及审核流程 E7–E10。'] ] },
+    { k: 'faq', title: '常见问题（会员视角）', secs: [
+      ['规则', '回答会员发邀请前的顾虑：供应商要不要花钱、会不会被其他会员看到、两种邀请方式的区别、已经在供货为什么还要开店。费用一条依赖待确认 7。'] ] },
+    { k: 'preview', title: '供应商会看到（落地页预览）', secs: [
+      ['规则', '预览即供应商打开短信链接 / 扫码后的页面，由卖家侧承接（依赖 S11），本页只做实时预览，文案以本页为准。顶部可切「未入驻 / 已是卖家」，默认跟随左侧手机号判断；链接方式下按供应商登录态判断。'],
+      ['数据', '邀请方组织名、权益、认证状态、联系人（定向必显示；通用按开关）、邀请方式、剩余天数、留言（仅定向）。'],
+      ['规则', '落地页结构：标题把邀请方放进去 → 主按钮（未入驻：注册并开通专供店，定向时手机号预填不可改；已是卖家：登录后直达合作申请）→ 邀请卡 → 三个卖点 → 先说清楚的几件事（不是平台货盘、本期不碰资金）→ 底部 CTA → 操作手册下载。'],
+      ['规则', '邀请过期后显示「邀请已过期」，主按钮改为「注册 / 登录后主动发起合作」（需求 I12）。'],
+      ['埋点', '卖家侧：invite_land_view(type, mode, inviteId)、invite_land_cta(action)、invite_land_manual；回传买家侧用于「合作建立中」卡片的「已打开 / 未打开」和通用链接的打开次数（依赖 S12）。'],
+      ['待确认', '是否展示邀请方订单规模等「吸引力」数据；落地页由卖家侧还是买家侧承接；过期后是否允许供应商反向发起。'] ] }
+  ]; }
+  prdCards() { return this.prdBaseCards(); }
+}
+</script>
+</body>
+</html>
