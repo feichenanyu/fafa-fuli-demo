@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>我的店铺 · 升级说明 · 会员端 · 会员端工作台精简改版 Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* dc-lite.js 内联（与仓库 ws-v13-demo/dc-lite.js 同一版本），使本页可独立打开 */
+(function(){'use strict';function DCLogic(props){this.props=props||{};this.state={};}DCLogic.prototype.setState=function(patch){var next=typeof patch==='function'?patch(this.state,this.props):patch;if(!next)return;var changed=false;for(var k in next){if(Object.prototype.hasOwnProperty.call(next,k)&&this.state[k]!==next[k]){changed=true;break;}}if(!changed)return;this.state=Object.assign({},this.state,next);if(this.__schedule)this.__schedule();};DCLogic.prototype.forceUpdate=function(){if(this.__schedule)this.__schedule();};window.DCLogic=DCLogic;var HOLE=/\{\{\s*([^}]+?)\s*\}\}/g;var WHOLE=/^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;var SVG_NS='http://www.w3.org/2000/svg';var BOOL_ATTRS={disabled:1,checked:1,selected:1,hidden:1,readonly:1,required:1,open:1};function lookup(path,scope){path=path.trim();if(path==='true')return true;if(path==='false')return false;if(path==='null')return null;if(/^-?\d+(\.\d+)?$/.test(path))return Number(path);if(/^'.*'$|^".*"$/.test(path))return path.slice(1,-1);var parts=path.split('.');var v=scope;for(var i=0;i<parts.length;i++){if(v==null)return undefined;v=v[parts[i]];}return v;}function interp(str,scope){return str.replace(HOLE,function(_,p){var v=lookup(p,scope);return v==null?'':String(v);});}function renderChildren(nodes,scope,parent,inSvg){for(var i=0;i<nodes.length;i++)renderNode(nodes[i],scope,parent,inSvg);}function renderNode(node,scope,parent,inSvg){if(node.nodeType===3){var t=node.nodeValue;parent.appendChild(document.createTextNode(t.indexOf('{{')>=0?interp(t,scope):t));return;}if(node.nodeType!==1)return;var tag=node.tagName.toLowerCase();if(tag==='template'&&node.getAttribute('data-sc')){var kind=node.getAttribute('data-sc');var kids=node.content?node.content.childNodes:node.childNodes;if(kind==='if'){var m=WHOLE.exec(node.getAttribute('value')||'');var val=m?lookup(m[1],scope):node.getAttribute('value');if(val)renderChildren(kids,scope,parent,inSvg);}else{var lm=WHOLE.exec(node.getAttribute('list')||'');var list=lm?lookup(lm[1],scope):null;var as=node.getAttribute('as')||'item';if(list&&list.length){for(var j=0;j<list.length;j++){var s=Object.create(scope);s[as]=list[j];s.$index=j;renderChildren(kids,s,parent,inSvg);}}}return;}if(tag==='helmet')return;var svg=inSvg||tag==='svg';var el=svg?document.createElementNS(SVG_NS,node.tagName):document.createElement(tag);var deferredValue;var attrs=node.attributes;for(var a=0;a<attrs.length;a++){var name=attrs[a].name,raw=attrs[a].value;if(name.indexOf('hint-')===0)continue;var wm=WHOLE.exec(raw);if(/^on[a-z]/.test(name)){var fn=wm?lookup(wm[1],scope):null;if(typeof fn==='function'){var ev=name.slice(2);(function(f){el.addEventListener(ev,function(e){f(e);});})(fn);}continue;}var v=wm?lookup(wm[1],scope):(raw.indexOf('{{')>=0?interp(raw,scope):raw);if(name==='value'&&(tag==='input'||tag==='select'||tag==='textarea')){deferredValue=v==null?'':String(v);continue;}if(BOOL_ATTRS[name]&&!svg){var on=wm?(!!v&&v!=='false'):true;if(on)el.setAttribute(name,'');if(name==='checked')el.checked=on;continue;}if(v===false&&!/^aria-/.test(name))continue;if(v==null)continue;el.setAttribute(name,typeof v==='boolean'?String(v):v);}if(tag==='template'){el.innerHTML=node.innerHTML;parent.appendChild(el);return;}renderChildren(node.childNodes,scope,el,svg&&tag!=='foreignobject');if(deferredValue!==undefined)el.value=deferredValue;parent.appendChild(el);}function keyOf(el,root){var path=[];var n=el;while(n&&n!==root){var p=n.parentNode;if(!p)break;path.unshift(Array.prototype.indexOf.call(p.childNodes,n));n=p;}return path.join('.');}function byKey(root,key){if(!key)return null;var n=root;var parts=key.split('.');for(var i=0;i<parts.length;i++){if(!n||!n.childNodes)return null;n=n.childNodes[Number(parts[i])];}return n||null;}function boot(){var src=document.getElementById('dc-src');var script=document.querySelector('script[data-dc-script]');var mount=document.getElementById('dc-mount');if(!src||!script||!mount)return;var tpl=src;tpl.content.querySelectorAll('helmet style, helmet link').forEach(function(n){document.head.appendChild(n.cloneNode(true));});mount.className='dc-mount';var Component=new Function('DCLogic',script.textContent+'\n;return Component;')(DCLogic);var inst=new Component({});var pending=false;function render(){pending=false;var vals=inst.renderVals?inst.renderVals():{};var active=document.activeElement;var focusKey=null,focusLabel=null,selS=null,selE=null;if(active&&mount.contains(active)){focusKey=keyOf(active,mount);focusLabel=active.getAttribute('aria-label');try{selS=active.selectionStart;selE=active.selectionEnd;}catch(e){}}var scrolls=[];mount.querySelectorAll('*').forEach(function(n){if(n.scrollTop>0||n.scrollLeft>0)scrolls.push([keyOf(n,mount),n.scrollTop,n.scrollLeft]);});var frag=document.createDocumentFragment();renderChildren(tpl.content.childNodes,vals,frag,false);mount.replaceChildren(frag);scrolls.forEach(function(s){var n=byKey(mount,s[0]);if(n&&n.nodeType===1){n.scrollTop=s[1];n.scrollLeft=s[2];}});if(focusKey!==null){var target=null;if(focusLabel)target=mount.querySelector('[aria-label="'+focusLabel.replace(/"/g,'\\"')+'"]');if(!target)target=byKey(mount,focusKey);if(target&&target.focus){target.focus({preventScroll:true});try{if(selS!=null)target.setSelectionRange(selS,selE);}catch(e){}}}}inst.__schedule=function(){if(pending)return;pending=true;requestAnimationFrame(render);};render();if(typeof inst.componentDidMount==='function')inst.componentDidMount();window.addEventListener('beforeunload',function(){if(typeof inst.componentWillUnmount==='function')inst.componentWillUnmount();});}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();})();
+</script>
+</head>
+<body>
+<template id="dc-src">
+<helmet>
+<style>
+.ai{--bg:#F4F7F7;--card:rgba(255,255,255,.76);--solid:#FFFFFF;--bd:rgba(15,23,42,.07);--tx1:#0F172A;--tx2:#566074;--tx3:#8A94A6;--brand:#0B7A70;--accent:#0B7A70;--info:#3B4BB8;--infobg:rgba(91,107,213,.12);
+ --g1:rgba(15,143,132,.20);--g2:rgba(63,196,181,.14);--g3:rgba(15,143,132,.10);--chip:rgba(15,23,42,.045);--chip2:rgba(15,23,42,.08);
+ --shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px rgba(15,23,42,.06);--grad:linear-gradient(120deg,#0B7A70 0%,#0F8F84 50%,#4CC1B3 100%);--gradText:linear-gradient(120deg,#075E56 0%,#0B7A70 55%,#0F8F84 100%);--gradBtn:linear-gradient(120deg,#075E56 0%,#0B7A70 100%);
+ --warn:#C2410C;--warnbg:rgba(234,88,12,.10);--up:#0B7A70;--grid:rgba(15,23,42,.045);--tip:#0F172A;--tiptx:#FFFFFF;--stopA:#0B7A70;--stopB:#0F8F84;--stopC:#4CC1B3;--rail:rgba(255,255,255,.62);--glow:rgba(15,143,132,.22)}
+.ai *{box-sizing:border-box}
+.ai a{color:var(--brand);text-decoration:none}
+.card{background:var(--card);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border:1px solid var(--bd);border-radius:18px;box-shadow:var(--shadow)}
+.gtext{background:var(--gradText);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--chip);border-radius:999px;padding:0 10px;line-height:24px;font-size:12px;color:var(--tx2);white-space:nowrap}
+.btn-ai{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--gradBtn);color:#FFFFFF;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;box-shadow:0 6px 18px var(--glow);white-space:nowrap}
+.btn-ghost{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:10px;background:var(--chip);color:var(--tx1);font-size:14px;font-weight:500;font-family:inherit;cursor:pointer;white-space:nowrap}
+.btn-ghost:hover{background:var(--chip2)}
+.lift{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.lift:hover{transform:translateY(-3px);box-shadow:0 2px 4px rgba(15,23,42,.04),0 18px 40px rgba(15,143,132,.12);border-color:rgba(15,143,132,.28)}
+.rb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;border:0;border-radius:12px;background:transparent;color:var(--tx2);font-size:12px;font-family:inherit;cursor:pointer;transition:background-color .15s ease,color .15s ease}
+.rb:hover{background:var(--chip);color:var(--tx1)}
+.rb.on{background:var(--chip2);color:var(--tx1);font-weight:600}
+.rb.on .ric{color:var(--brand)}
+.pi{display:flex;align-items:center;gap:6px;height:36px;padding:0 10px;border-radius:10px;font-size:14px;color:var(--tx1) !important;white-space:nowrap;transition:background-color .15s ease}
+.pi:hover{background:var(--chip)}
+.tag{flex:none;font-size:12px;line-height:18px;border-radius:4px;padding:0 5px}
+.orb{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#FFFFFF 0%,rgba(255,255,255,0) 38%),var(--grad);box-shadow:0 0 18px rgba(15,143,132,.45);flex:none;animation:orb 4s ease-in-out infinite}
+@keyframes orb{0%,100%{transform:scale(1);box-shadow:0 0 14px rgba(15,143,132,.35)}50%{transform:scale(1.06);box-shadow:0 0 24px rgba(15,143,132,.5)}}
+.num{font-family:'DIN Alternate','Bahnschrift','SF Pro Display','Helvetica Neue',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ai :focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:8px}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:0 9px;line-height:22px;white-space:nowrap}
+.mapbox{border-radius:12px;padding:10px 12px;background:var(--chip)}
+.mapbox.on{background:rgba(15,143,132,.10);border:1px solid rgba(15,143,132,.28)}
+.mapbox b{display:block;font-size:14px}
+.mapbox span{display:block;font-size:12px;color:var(--tx2)}
+.faq details{border-top:1px solid var(--bd);padding:0 2px}
+.faq details:first-child{border-top:0}
+.faq summary{cursor:pointer;font-weight:600;padding:10px 0;list-style:none;font-size:14px}
+.faq summary::-webkit-details-marker{display:none}
+.faq p{margin:0 0 12px;color:var(--tx2);font-size:13px;line-height:1.7}
+@media (prefers-reduced-motion: reduce){.orb{animation:none}.lift,.lift:hover{transition:none;transform:none}}
+</style>
+</helmet>
+<div data-prd-root="1" style="position: relative; display: flex; align-items: stretch; background: #F7F8FC">
+<div style="flex: 1 1 960px; min-width: 0; position: relative; z-index: 0; overflow: hidden">
+
+<div class="{{rootClass}}" style="position: relative; min-height: 1940px; background: var(--bg); color: var(--tx1); font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; font-size: 14px; overflow: hidden">
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
+    <div style="position: absolute; left: -160px; top: -220px; width: 720px; height: 620px; border-radius: 50%; background: var(--g1); filter: blur(90px)"></div>
+    <div style="position: absolute; right: -120px; top: -180px; width: 760px; height: 560px; border-radius: 50%; background: var(--g2); filter: blur(100px)"></div>
+    <div style="position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 40px 40px; -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 46%); mask-image: linear-gradient(180deg, #000 0%, transparent 46%)"></div>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 24px; background: #1F2329; color: #FFFFFF; font-size: 14px">
+    <span style="font-weight: 600">原型演示 · 店铺 › 我的店铺 › 升级说明（会员端）</span>
+    <span style="color: #9BA5B9">有存量自有商品的会员升级后首次进入「我的店铺」先弹一次升级弹层；本页是弹层里「查看完整说明」打开的页面；数据为示意</span>
+    <button onClick="{{showModal}}" style="margin-left: auto; height: 28px; padding: 0 12px; border: 1px solid #5FD3C6; border-radius: 6px; background: transparent; color: #5FD3C6; font-size: 12px; font-family: inherit; cursor: pointer">重放首次弹层</button>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: stretch; min-height: 1900px">
+    <div onMouseLeave="{{railLeave}}" style="position: relative; display: flex; flex: none; z-index: 40">
+    <nav aria-label="模块" style="width: 76px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 14px 8px; background: var(--rail); border-right: 1px solid var(--bd); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px)">
+      <div style="display: flex; justify-content: center; margin-bottom: 10px">
+        <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--gradBtn); display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 18px; font-weight: 700; box-shadow: 0 8px 20px rgba(15,143,132,.3)">采</div>
+      </div>
+      <template data-sc="for" list="{{rail}}" as="r" hint-placeholder-count="8">
+        <button onClick="{{r.pick}}" onMouseEnter="{{r.enter}}" aria-pressed="{{r.onStr}}" title="{{r.tip}}" class="{{r.cls}}">
+          <span class="ric" style="position: relative; display: inline-flex">
+            <template data-sc="if" value="{{r.ic_fav}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></template><template data-sc="if" value="{{r.ic_home}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/></svg></template><template data-sc="if" value="{{r.ic_goods}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg></template><template data-sc="if" value="{{r.ic_store}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4h4v4"/></svg></template><template data-sc="if" value="{{r.ic_mall}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></template><template data-sc="if" value="{{r.ic_mkt}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10z"/><path d="M16.5 9a4 4 0 0 1 0 6"/><path d="M19 6.5a7.5 7.5 0 0 1 0 11"/></svg></template><template data-sc="if" value="{{r.ic_order}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8.5h6"/><path d="M9 12h6"/><path d="M9 15.5h3.5"/></svg></template><template data-sc="if" value="{{r.ic_qym}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2.5v2.5H14z"/><path d="M20 14v6h-6"/></svg></template><template data-sc="if" value="{{r.ic_fin}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg></template><template data-sc="if" value="{{r.ic_data}}" hint-placeholder-val="{{ false }}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5"/><path d="M12 16V7"/><path d="M17 16v-8"/></svg></template>
+            <template data-sc="if" value="{{r.dot}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: -3px; top: -2px; width: 7px; height: 7px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 2px var(--solid)"></span></template>
+          </span>
+          <span>{{r.name}}</span>
+        </button>
+      </template>
+      <button onClick="{{askAi}}" class="rb" style="margin-top: 12px; height: 64px" title="AI 助手（即将上线）">
+        <span class="orb"></span><span class="gtext" style="font-weight: 600">AI 助手</span>
+      </button>
+    </nav>
+
+    <template data-sc="if" value="{{panelShow}}" hint-placeholder-val="{{ true }}">
+    <aside data-prd="menu" aria-label="二级菜单" style="{{asideStyle}}">
+      <div style="display: flex; align-items: center; gap: 6px; padding: 0 8px 12px">
+        <span style="font-size: 16px; font-weight: 600">{{panelTitle}}</span>
+        <template data-sc="if" value="{{panelHasHint}}" hint-placeholder-val="{{ false }}"><span class="chip">{{panelHint}}</span></template>
+        <button onClick="{{togglePin}}" title="{{pinLabel}}" aria-label="{{pinLabel}}" style="margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 8px; background: {{pinBg}}; color: {{pinColor}}; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9.5 4v16"/></svg></button>
+      </div>
+      <template data-sc="for" list="{{panelSections}}" as="s" hint-placeholder-count="2">
+        <div style="margin-bottom: 8px">
+          <template data-sc="if" value="{{s.hasTitle}}" hint-placeholder-val="{{ true }}"><div style="padding: 8px 10px 4px; font-size: 12px; color: var(--tx3)">{{s.title}}</div></template>
+          <template data-sc="for" list="{{s.items}}" as="it" hint-placeholder-count="3">
+            <a href="{{it.href}}" title="{{it.tip}}" class="pi"><span style="overflow: hidden; text-overflow: ellipsis">{{it.name}}</span><template data-sc="if" value="{{it.isNew}}" hint-placeholder-val="{{ false }}"><span class="tag" style="background: #C2410C; color: #FFFFFF; font-weight: 600">新</span></template><template data-sc="if" value="{{it.isRenamed}}" hint-placeholder-val="{{ false }}"><span class="tag" style="background: var(--chip2); color: var(--tx2)">改</span></template></a>
+          </template>
+        </div>
+      </template>
+    </aside>
+    </template>
+    </div>
+
+    <main style="flex: 1; min-width: 0; padding: 18px 28px 48px; position: relative">
+      <header style="display: flex; align-items: flex-end; gap: 16px; margin-bottom: 16px">
+        <div>
+          <div style="font-size: 12px; color: var(--tx3)">店铺 › 我的店铺 › 升级说明</div>
+          <h1 style="margin: 2px 0 0; font-size: 20px; font-weight: 600">你的商品库，现在是一家店了</h1>
+          <div style="font-size: 12px; color: var(--tx2); margin-top: 4px">原来放在「商品库 / 商品发布 / 商品导入」里的自有商品已全部搬进「店铺 › 我的店铺」。商品、价格、已上架的商城关系都没有变，不需要你做任何操作。</div>
+        </div>
+        <div style="margin-left: auto; display: flex; gap: 8px">
+          <a href="store-mine.html" class="btn-ai" style="text-decoration: none">进入我的店铺 →</a>
+        </div>
+      </header>
+
+      <div data-prd="notice" class="card" role="status" style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 14px; border-radius: 14px">
+        <span class="pill" style="background: var(--infobg); color: var(--info)">迁移完成</span>
+        <span style="flex: 1; font-size: 14px; color: var(--tx2)">11-30 02:10 自动迁入 <b class="num" style="color: var(--tx1)">128</b> 件自有商品；其中 <b class="num" style="color: var(--warn)">96</b> 件还没有成本价，补填后可在经营分析看毛利。旧入口保留到 12-31，点开会跳转到新页面。</span>
+        <a href="store-mine.html" class="btn-ghost" style="flex: none; background: var(--solid)">去补成本价</a>
+      </div>
+
+      <section data-prd="map" class="card" style="padding: 18px 20px; margin-bottom: 16px">
+        <div style="font-weight: 600; margin-bottom: 12px">入口去哪了</div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr); gap: 10px 12px; align-items: center">
+          <template data-sc="for" list="{{maps}}" as="m" hint-placeholder-count="4">
+            <div class="mapbox"><b style="{{m.oldStyle}}">{{m.old}}</b><span>{{m.oldSub}}</span></div>
+            <span style="color: var(--tx3); font-size: 18px">→</span>
+            <div class="mapbox on"><b style="display: flex; align-items: center; gap: 6px">{{m.now}}<template data-sc="if" value="{{m.isNew}}" hint-placeholder-val="{{ false }}"><span class="tag" style="background: #C2410C; color: #FFFFFF; font-weight: 600">新</span></template></b><span>{{m.nowSub}}</span></div>
+          </template>
+        </div>
+      </section>
+
+      <section data-prd="why" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px">
+        <template data-sc="for" list="{{whys}}" as="w" hint-placeholder-count="3">
+          <div class="card" style="padding: 16px 18px; border-radius: 14px">
+            <div class="gtext" style="font-size: 12px; font-weight: 700">{{w.n}}</div>
+            <div style="font-size: 15px; font-weight: 600; margin: 4px 0 6px">{{w.t}}</div>
+            <div style="font-size: 12px; color: var(--tx2); line-height: 1.7">{{w.d}}</div>
+          </div>
+        </template>
+      </section>
+
+      <section data-prd="diff" class="card" style="padding: 6px 14px 10px; margin-bottom: 16px">
+        <div style="display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, 2fr) 72px; gap: 12px; padding: 10px 8px; font-size: 12px; color: var(--tx3); border-bottom: 1px solid var(--bd)"><span>项目</span><span>升级前</span><span>升级后</span><span></span></div>
+        <template data-sc="for" list="{{diffs}}" as="d" hint-placeholder-count="8">
+          <div style="display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr) minmax(0, 2fr) 72px; gap: 12px; align-items: center; padding: 10px 8px; border-bottom: 1px solid var(--bd); font-size: 13px">
+            <b>{{d.k}}</b><span style="color: var(--tx2)">{{d.a}}</span><span>{{d.b}}</span><span class="pill" style="{{d.st}}">{{d.tag}}</span>
+          </div>
+        </template>
+      </section>
+
+      <section data-prd="faq" class="card faq" style="padding: 8px 18px 6px; margin-bottom: 16px">
+        <details open><summary>迁移后我需要补什么？</summary><p>不是必须。原商品没有「成本价」，经营分析里这些商品的毛利会显示「—」；在商品管理里补上成本价后即可计算。可以用「批量改价」一次补多条。</p></details>
+        <details><summary>原来的商品库链接还能用吗？</summary><p>能，到 12-31 前点开会自动跳到「我的店铺」，并提示一次「商品库已搬到店铺 › 我的店铺」。建议更新你收藏的链接。</p></details>
+        <details><summary>自营店的商品别的会员看得到吗？</summary><p>看不到。自营店只供你自己的商城和代发使用。将来开放「供给其他会员」后，由你主动选商品导入专供店，对方才能看到。</p></details>
+        <details><summary>我的自有猫超、优品商品也在这里吗？</summary><p>待确认。目前方案是归入自营店并单独标注来源，但是否能编辑还在讨论中。</p></details>
+        <details><summary>和「专供店铺」是什么关系？</summary><p>「我的店铺」是你自己给自己供货；「专供店铺」是供应商开给你的店。两者都在「店铺」菜单下，商品都会进入资源广场，来源分别标「自营」和「专供 · 店铺名」。</p></details>
+      </section>
+
+      <template data-sc="if" value="{{modalOn}}" hint-placeholder-val="{{ true }}">
+      <div onClick="{{closeModal}}" style="position: absolute; inset: 0; z-index: 60; background: rgba(15,23,42,.35)"></div>
+      <div data-prd="modal" role="dialog" aria-label="升级说明" style="position: absolute; left: 50%; top: 110px; transform: translateX(-50%); z-index: 61; width: 540px; background: var(--solid); border-radius: 18px; box-shadow: 0 24px 60px rgba(15,23,42,.24); padding: 22px 24px">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px"><span class="orb" style="width: 24px; height: 24px"></span><b style="font-size: 18px">你的商品库已升级为「我的店铺」</b><button onClick="{{closeModal}}" aria-label="关闭" style="margin-left: auto; width: 30px; height: 30px; border: 0; border-radius: 8px; background: var(--chip); cursor: pointer; font-size: 16px; color: var(--tx2)">×</button></div>
+        <div style="font-size: 13px; color: var(--tx2); line-height: 1.7; margin-bottom: 12px">原「商品库 / 商品发布 / 商品导入」的 <b class="num" style="color: var(--tx1)">128</b> 件自有商品已全部迁入，商品和已上架商城关系不变。</div>
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px">
+          <div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 13px"><b class="gtext">1</b><span>新增「成本价」字段，只有你自己可见，用来算毛利；原商品可稍后补填。</span></div>
+          <div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 13px"><b class="gtext">2</b><span>添加商品有三种方式：找同款发品、表格发品、手工录入。</span></div>
+          <div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 13px"><b class="gtext">3</b><span>上架的商品直接进入资源广场「自营」来源，无需审核。</span></div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px"><button onClick="{{closeModal}}" class="btn-ghost" style="height: 38px">查看完整说明</button><a href="store-mine.html" class="btn-ai" style="height: 38px; text-decoration: none">知道了，进入店铺</a></div>
+      </div>
+      </template>
+    </main>
+  </div>
+</div>
+</div>
+<aside data-prd-panel="1" aria-label="PRD 说明" style="flex: 0 0 520px; position: relative; background: #F7F8FC; border-left: 1px dashed #A9B1E6; font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; color: #1F2329; font-size: 13px">
+  <div style="padding: 16px 18px 14px; border-bottom: 1px solid #E3E6F5">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #5B6BD5; border-radius: 4px; padding: 2px 6px; letter-spacing: 0.5px">PRD</span>
+      <span style="font-size: 15px; font-weight: 600">{{prdTitle}}</span>
+      <button onClick="{{prdToggleLines}}" style="margin-left: auto; height: 28px; padding: 0 10px; border: 1px solid #C9CEF0; border-radius: 6px; background: #FFFFFF; color: #3B4BB8; font-size: 12px; cursor: pointer">{{prdLinesLabel}}</button>
+    </div>
+    <div style="margin-top: 8px; font-size: 12px; color: #646A73; line-height: 1.7">{{prdIntro}}</div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 11px">
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #EEF2FF; color: #3B4BB8">交互</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #E8F6F4; color: #0B6E66">数据</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #F2F3F5; color: #1F2329">规则</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #F5EDF7; color: #7A2E78">埋点</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #FFF1E8; color: #B54708">待确认</span>
+      <span style="padding: 0 6px; line-height: 18px; border-radius: 4px; background: #E9F0FB; color: #1F4E9A">字段</span>
+      <span style="color: #646A73; line-height: 18px">· 鼠标停在卡片上高亮对应区域</span>
+    </div>
+  </div>
+  <div data-prd-cards="1" style="position: relative; height: {{prdPanelH}}px">
+    <template data-sc="for" list="{{prdCardList}}" as="c" hint-placeholder-count="4">
+      <div data-prd-card="{{c.k}}" onMouseEnter="{{c.enter}}" onMouseLeave="{{c.leave}}" style="{{c.style}}">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="flex: none; width: 20px; height: 20px; border-radius: 50%; background: #5B6BD5; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{c.no}}</span>
+          <span style="font-size: 14px; font-weight: 600">{{c.title}}</span>
+        </div>
+        <template data-sc="if" value="{{c.unanchored}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 4px; font-size: 11px; color: #8F959E">{{c.hint}}</div></template>
+        <template data-sc="for" list="{{c.secs}}" as="x" hint-placeholder-count="2">
+          <div>
+            <template data-sc="if" value="{{x.isText}}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; gap: 8px; margin-top: 8px">
+                <span style="{{x.tagStyle}}">{{x.label}}</span>
+                <span style="flex: 1; min-width: 0; font-size: 12px; line-height: 1.7; color: #33373D; white-space: pre-line">{{x.text}}</span>
+              </div>
+            </template>
+            <template data-sc="if" value="{{x.isTable}}" hint-placeholder-val="{{ false }}">
+              <div style="margin-top: 10px">
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><span style="{{x.tagStyle}}">{{x.label}}</span><span style="font-size: 12px; color: #646A73">{{x.caption}}</span></div>
+                <div role="table" style="border: 1px solid #E3E6F5; border-radius: 8px; overflow: hidden">
+                  <div role="row" style="display: grid; grid-template-columns: 104px minmax(0, 1fr) 118px; gap: 8px; padding: 6px 10px; background: #F4F6FD; font-size: 11px; font-weight: 600; color: #3B4BB8"><span>字段</span><span>口径</span><span>来源</span></div>
+                  <template data-sc="for" list="{{x.rows}}" as="r" hint-placeholder-count="3">
+                    <div role="row" style="display: grid; grid-template-columns: 104px minmax(0, 1fr) 118px; gap: 8px; padding: 7px 10px; border-top: 1px solid #EEF0F6; font-size: 12px; line-height: 1.6"><span style="font-weight: 600; color: #1F2329">{{r.f}}</span><span style="color: #33373D">{{r.d}}</span><span style="color: #646A73; overflow-wrap: anywhere">{{r.s}}</span></div>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </template>
+  </div>
+</aside>
+<div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; z-index: 90">
+  <template data-sc="for" list="{{prdLineList}}" as="ln" hint-placeholder-count="0">
+    <div style="display: contents"><div style="{{ln.box}}"></div><div style="{{ln.s1}}"></div><div style="{{ln.s2}}"></div><div style="{{ln.s3}}"></div><div style="{{ln.dot}}"></div></div>
+  </template>
+</div>
+</div>
+</template>
+<div id="dc-mount"></div>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1960,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mod: 'store', modal: true, toast: '', pinned: false, hoverMod: '' };
+  }
+
+  menuData() {
+    return [
+      { id: 'fav', name: '常用', hint: '可自定义', sections: [ { items: [ { n: '资源广场', href: '#' }, { n: '代发订单' }, { n: '售后管理', isNew: true }, { n: '我的商城' } ] } ] },
+      { id: 'home', name: '工作台', link: true },
+      { id: 'goods', name: '商品', hint: '平台选货', sections: [
+        { t: '选货', items: [ { n: '资源广场', href: '#', renamed: true }, { n: '挑选商品' }, { n: '本地生活', renamed: true } ] },
+        { t: '变更通知', items: [ { n: '商品变更', renamed: true } ] } ] },
+      { id: 'store', name: '店铺', hint: '我的 · 专供', sections: [
+        { t: '店铺', items: [ { n: '我的店铺', isNew: true, href: 'store-mine.html' }, { n: '专供店铺', isNew: true, href: 'store-exclusive.html' }, { n: '邀请供应商', isNew: true, href: 'invite-landing.html' } ] } ] },
+      { id: 'mall', name: '商城', sections: [ { t: '商城管理', items: [ { n: '我的商城' }, { n: '我的礼包' }, { n: '扩展应用', renamed: true } ] } ] },
+      { id: 'mkt', name: '营销', sections: [ { t: '名片营销', items: [ { n: '我的名片' }, { n: '数据监测' }, { n: '名片设置' } ] }, { t: '卡券营销', items: [ { n: '卡券兑换' }, { n: '卡券推广' }, { n: '卡券营销' } ] } ] },
+      { id: 'order', name: '订单', sections: [ { t: '商城订单', items: [ { n: '订单管理' }, { n: '服务订单' }, { n: '下单提醒' } ] }, { t: '代发', items: [ { n: '批量下单', renamed: true }, { n: '代发订单', renamed: true } ] }, { t: '售后理赔', items: [ { n: '售后管理', isNew: true }, { n: '理赔管理', isNew: true }, { n: '退货地址设置' }, { n: '售后代运营', renamed: true } ] }, { t: '猫超集采', items: [ { n: '集采报价' }, { n: '集采订单', renamed: true } ] } ] },
+      { id: 'qym', name: '企业码', sections: [ { t: '服务企业', items: [ { n: '企业管理' }, { n: '员工管理' }, { n: '费控管理' }, { n: '额度发放' } ] }, { t: '订单中心', items: [ { n: '消费记录' }, { n: '企业码发票', renamed: true }, { n: '发票汇总' } ] } ] },
+      { id: 'fin', name: '财务', sections: [ { t: '平台财务', items: [ { n: '账户管理' }, { n: '发票管理' }, { n: '集采财务' }, { n: '营业额申报' } ] }, { t: '商城财务', items: [ { n: '短信管理' }, { n: '额度管理' }, { n: '额度明细' }, { n: '开票审核' }, { n: '微信支付配置' } ] }, { t: '交易明细', items: [ { n: '服务交易明细' }, { n: '代发交易明细', renamed: true }, { n: '商品交易明细' } ] } ] },
+      { id: 'data', name: '数据', sections: [ { items: [ { n: '经营分析', isNew: true, href: 'biz.html' }, { n: '订单分析' }, { n: '用户分析' }, { n: '订单明细' } ] } ] }
+    ];
+  }
+
+  flash(t) { clearTimeout(this._t); this.setState({ toast: t }); this._t = setTimeout(() => this.setState({ toast: '' }), 2600); }
+
+  railVals(pinned, floatMod) {
+    return { panelShow: pinned || !!floatMod,
+      railLeave: () => { if (this.state.hoverMod) this.setState({ hoverMod: '' }); },
+      togglePin: () => this.setState({ pinned: !this.state.pinned, hoverMod: '', mod: this.state.hoverMod || this.state.mod }),
+      pinLabel: pinned ? '收起菜单' : '固定展开', pinBg: pinned ? 'var(--chip)' : 'rgba(15,143,132,.12)', pinColor: pinned ? 'var(--tx2)' : 'var(--brand)' };
+  }
+
+  pageVals() {
+    const st = this.state;
+    const modIds = ['fav', 'home', 'goods', 'store', 'mall', 'mkt', 'order', 'qym', 'fin', 'data'];
+    const MD = this.menuData();
+    const pinned = st.pinned;
+    const floatMod = !pinned && st.hoverMod ? st.hoverMod : '';
+    const curMod = floatMod || st.mod;
+    const rail = MD.map((g) => {
+      const on = g.id === st.mod;
+      const r = { name: g.name, tip: g.hint ? g.name + '（' + g.hint + '）' : g.name, onStr: on ? 'true' : 'false', cls: on ? 'rb on' : 'rb',
+        dot: g.id !== 'fav' && (g.sections || []).some((s) => s.items.some((it) => it.isNew)),
+        pick: () => this.setState({ mod: g.id, pinned: true, hoverMod: '' }), enter: () => { if (!this.state.pinned) this.setState({ hoverMod: g.id }); } };
+      modIds.forEach((k) => { r['ic_' + k] = k === g.id; });
+      return r;
+    });
+    const mk = (arr) => arr.map((it) => ({ name: it.n, href: it.href || '#', tip: it.tip || it.n, isNew: !!it.isNew, isRenamed: !!it.renamed }));
+    const curG = MD.find((g) => g.id === curMod) || MD[1];
+    const panelSections = curG.link ? [{ title: '常用', hasTitle: true, items: mk(MD[0].sections[0].items) }] : curG.sections.map((s) => ({ title: s.t || '', hasTitle: !!s.t, items: mk(s.items) }));
+
+    const maps = [
+      { old: '商品 › 商品库', oldSub: '看和管理自有商品', now: '店铺 › 我的店铺 › 商品管理', nowSub: '已上架 / 已下架 / 草稿' },
+      { old: '商品 › 商品发布', oldSub: '手工新建', now: '我的店铺 › 添加商品 › 手工录入', nowSub: '五步表单，有智能录入助手' },
+      { old: '商品 › 商品导入', oldSub: '表格批量', now: '我的店铺 › 添加商品 › 表格发品', nowSub: '模板导入，带失败明细' },
+      { old: '—', oldSub: '原来没有', now: '我的店铺 › 添加商品 › 找同款发品', nowSub: '传图从平台商品库找同款，自动带出资料', isNew: true }
+    ].map((m) => ({ ...m, isNew: !!m.isNew, oldStyle: m.old === '—' ? 'color: var(--tx3)' : 'color: var(--tx3); text-decoration: line-through' }));
+    const whys = [
+      { n: '01', t: '和供应商用同一套商品资料', d: '自营店和供应商的专供店底层是同一个商品模型。资料只录一次，以后把自有商品一键供给其他会员时不用重新填。' },
+      { n: '02', t: '成本价只有你自己看得到', d: '新增「成本价（采购成本）」字段，只用来在经营分析里算你的毛利，不会出现在商城、C 端和任何导出给别人的页面。' },
+      { n: '03', t: '上架即可选，不用审核', d: '自营店商品上架后直接进入资源广场「自营」来源，和平台货盘、专供店商品放在一起选品、上架商城、代发下单。' }
+    ];
+    const P = { same: 'background: var(--chip2); color: var(--tx2)', chg: 'background: rgba(15,143,132,.12); color: var(--brand)', nw: 'background: #C2410C; color: #FFFFFF', tbd: 'background: var(--warnbg); color: var(--warn)' };
+    const diffs = [
+      ['商品数据', '商品库里的自有商品', '全部迁入自营店，名称、规格、图片、库存不变', '不变', 'same'],
+      ['已上架商城', '商城里的商品', '关系保留，商城照常下单，不需要重新上架', '不变', 'same'],
+      ['价格字段', '市场价、售价', '成本价（新增，仅自己可见）、市场价、建议售价（原售价，各商城仍可单独定价）', '变', 'chg'],
+      ['新建商品', '商品发布、商品导入', '找同款发品、表格发品、手工录入三种；不再有采集发品', '变', 'chg'],
+      ['资源广场', '自有商品不在资源广场', '上架即进入「自营」来源，可按来源筛选', '变', 'chg'],
+      ['店铺名', '—', '默认取你的组织名，可在店铺信息里改', '新', 'nw'],
+      ['供给其他会员', '—', '入口预留，需企业认证，即将开放', '预留', 'tbd'],
+      ['费用', '免费', '自营店不收费、不收订单服务费', '待确认', 'tbd']
+    ].map((d) => ({ k: d[0], a: d[1], b: d[2], tag: d[3], st: P[d[4]] }));
+
+    return {
+      rootClass: 'ai', rail, panelSections, panelTitle: curG.link ? '工作台' : curG.name, panelHint: curG.hint || '', panelHasHint: !!curG.hint && !curG.link,
+      asideStyle: pinned ? 'width: 212px; flex: none; padding: 18px 12px; border-right: 1px solid var(--bd); background: var(--rail); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px)' : 'position: absolute; left: 76px; top: 10px; z-index: 45; width: 220px; padding: 14px 10px 8px; border-radius: 16px; background: var(--solid); border: 1px solid var(--bd); box-shadow: 0 20px 48px rgba(15,23,42,.16)',
+      ...this.railVals(pinned, floatMod),
+      askAi: () => this.flash('AI 助手即将上线'),
+      maps, whys, diffs,
+      modalOn: !!st.modal, closeModal: () => this.setState({ modal: false }), showModal: () => this.setState({ modal: true })
+    };
+  }
+
+  prdMeasure() {
+    const root = document.querySelector('[data-prd-root]');
+    const box = document.querySelector('[data-prd-cards]');
+    if (!root || !box) return;
+    const rb = root.getBoundingClientRect();
+    const sc = root.offsetWidth ? rb.width / root.offsetWidth : 1;
+    const bb = box.getBoundingClientRect();
+    const A = {};
+    document.querySelectorAll('[data-prd]').forEach((el) => {
+      const b = el.getBoundingClientRect();
+      if (b.width < 2 || b.height < 2) return;
+      A[el.getAttribute('data-prd')] = { x: (b.left - rb.left) / sc, y: (b.top - rb.top) / sc, w: b.width / sc, h: b.height / sc };
+    });
+    const H = {};
+    document.querySelectorAll('[data-prd-card]').forEach((el) => { H[el.getAttribute('data-prd-card')] = el.offsetHeight; });
+    const PX = (bb.left - rb.left) / sc, CY = (bb.top - rb.top) / sc;
+    const key = JSON.stringify([A, H, Math.round(PX), Math.round(CY)]);
+    if (key !== this._prdKey) { this._prdKey = key; this.setState({ prdA: A, prdH: H, prdPX: PX, prdCY: CY }); }
+  }
+  componentDidMount() { this.prdMeasure(); this._prdT = setInterval(() => this.prdMeasure(), 500); }
+  componentWillUnmount() { clearInterval(this._prdT); }
+  renderVals() { return Object.assign(this.pageVals(), this.prdVals()); }
+  prdVals() {
+    const st = this.state;
+    const A = st.prdA || {}, H = st.prdH || {};
+    const PX = st.prdPX || 0, CY = st.prdCY || 0;
+    const focus = st.prdFocus || '';
+    const cards = this.prdCards();
+    const withA = cards.filter((c) => A[c.k]).sort((a, b) => A[a.k].y - A[b.k].y);
+    const noA = cards.filter((c) => !A[c.k]);
+    const order = withA.concat(noA);
+    let y = 0; const pos = {};
+    order.forEach((c) => { const want = A[c.k] ? Math.max(0, A[c.k].y - CY - 4) : y; const top = Math.max(want, y); pos[c.k] = top; y = top + (H[c.k] || 150) + 12; });
+    const C1 = '#5B6BD5';
+    const showLines = st.prdLines !== false;
+    const prdLineList = !showLines ? [] : withA.map((c) => {
+      const a = A[c.k]; const op = focus ? (focus === c.k ? 1 : 0.15) : 0.6; const w = focus === c.k ? 2 : 1.5; const dash = w + 'px dashed ' + C1;
+      const ax = a.x + a.w + 4, ay = a.y + Math.min(a.h / 2, 24); const gx = PX - 16, cy = CY + pos[c.k] + 20;
+      return {
+        box: 'position: absolute; left: ' + (a.x - 4) + 'px; top: ' + (a.y - 4) + 'px; width: ' + (a.w + 8) + 'px; height: ' + (a.h + 8) + 'px; border: ' + dash + '; border-radius: 8px; box-sizing: border-box; opacity: ' + op,
+        s1: 'position: absolute; left: ' + Math.min(ax, gx) + 'px; top: ' + ay + 'px; width: ' + Math.abs(gx - ax) + 'px; border-top: ' + dash + '; opacity: ' + op,
+        s2: 'position: absolute; left: ' + gx + 'px; top: ' + Math.min(ay, cy) + 'px; height: ' + Math.abs(cy - ay) + 'px; border-left: ' + dash + '; opacity: ' + op,
+        s3: 'position: absolute; left: ' + gx + 'px; top: ' + cy + 'px; width: ' + (PX - gx) + 'px; border-top: ' + dash + '; opacity: ' + op,
+        dot: 'position: absolute; left: ' + (ax - 4) + 'px; top: ' + (ay - 4) + 'px; width: 8px; height: 8px; border-radius: 50%; background: ' + C1 + '; opacity: ' + op };
+    });
+    const TAG = { '交互': ['#EEF2FF', '#3B4BB8'], '数据': ['#E8F6F4', '#0B6E66'], '规则': ['#F2F3F5', '#1F2329'], '埋点': ['#F5EDF7', '#7A2E78'], '待确认': ['#FFF1E8', '#B54708'], '字段': ['#E9F0FB', '#1F4E9A'] };
+    const nums = {}; order.forEach((c, i) => { nums[c.k] = i + 1; });
+    return {
+      prdTitle: this.prdTitle(), prdIntro: this.prdIntro(),
+      prdCardList: order.map((c) => {
+        const on = focus === c.k;
+        return { k: c.k, no: String(nums[c.k]), title: c.title, unanchored: !A[c.k], hint: c.hide || '当前界面未显示这个区域',
+          secs: c.secs.map((x) => { const isT = !Array.isArray(x); const lab = isT ? (x.label || '字段') : x[0]; const tg = TAG[lab] || TAG['规则'];
+            return { isText: !isT, isTable: isT, label: lab, text: isT ? '' : x[1], caption: isT ? (x.caption || '') : '', rows: isT ? x.rows.map((r) => ({ f: r[0], d: r[1], s: r[2] || '' })) : [],
+              tagStyle: 'flex: none; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 20px; background: ' + tg[0] + '; color: ' + tg[1] }; }),
+          enter: () => this.setState({ prdFocus: c.k }), leave: () => this.setState({ prdFocus: '' }),
+          style: 'position: absolute; left: 16px; right: 16px; top: ' + pos[c.k] + 'px; background: #FFFFFF; border-radius: 10px; padding: 12px 14px; box-sizing: border-box; border: 1px solid ' + (on ? C1 : '#E3E6F5') + '; box-shadow: ' + (on ? '0 4px 14px rgba(91,107,213,0.18)' : 'none') };
+      }),
+      prdLineList, prdPanelH: String(Math.max(y + 24, 400)),
+      prdToggleLines: () => this.setState({ prdLines: st.prdLines === false }), prdLinesLabel: showLines ? '隐藏连线' : '显示连线'
+    };
+  }
+
+  prdTitle() { return "会员端 · 我的店铺 · 升级说明"; }
+  prdIntro() { return "补需求 D5 / D6：有存量自有商品的会员升级后，首次进入「我的店铺」弹一次升级弹层，弹层「查看完整说明」进入本页；告诉会员入口去哪了、为什么升级、什么变了什么没变、成本价要不要补。"; }
+  prdBaseCards() { return [
+    { k: 'modal', title: '首次进入弹层', secs: [
+      ['规则', '触发：原商品库非空的会员，升级后首次进入「我的店铺」弹一次；关闭后不再弹。无存量商品的会员不弹，直接看空状态引导。'],
+      ['数据', '迁入商品数取迁移任务的实际条数；三条变化为固定文案。'],
+      ['交互', '「查看完整说明」进入本页；「知道了，进入店铺」关闭并留在我的店铺。「我的店铺」右上保留「升级说明」入口到过渡期结束（暂定 12-31）。'],
+      ['埋点', 'upgrade_modal_view、upgrade_modal_cta(action = detail / enter)。'] ], hide: '弹层已关闭，点顶栏「重放首次弹层」可恢复' },
+    { k: 'notice', title: '迁移结果提示', secs: [
+      ['数据', '迁移完成时间、迁入商品数、缺成本价商品数。'],
+      ['交互', '「去补成本价」进入我的店铺并筛出缺成本价的商品；同样的提示也放在「我的店铺」列表顶部（需求 D6），补完后消失。'],
+      { label: '字段', caption: '', rows: [['迁入商品数', '迁移任务成功迁入自营店的商品条数', '迁移任务记录'], ['缺成本价', '自营店中成本价为空的在售 + 已下架商品数', '商品库·成本价']] } ] },
+    { k: 'map', title: '入口去哪了', secs: [
+      ['规则', '三个旧入口到新入口的对照：商品库 → 商品管理；商品发布 → 手工录入；商品导入 → 表格发品。「找同款发品」是新增，标「新」。'],
+      ['规则', '旧入口 302 到新页面并提示一次（需求 D2）；过渡期结束后旧菜单移除。'] ] },
+    { k: 'why', title: '为什么要升级', secs: [
+      ['规则', '三条固定文案，对应需求 M4 / M6 / M7：和卖家侧共用商品模型、成本价仅自己可见、上架即进资源广场。不放营销话术。'] ] },
+    { k: 'diff', title: '什么没变，什么变了', secs: [
+      ['数据', '八行对照：商品数据、已上架商城、价格字段、新建商品、资源广场、店铺名、供给其他会员、费用。标签：不变 / 变 / 新 / 预留 / 待确认。'],
+      ['待确认', '费用一行依赖待确认 7（自营店是否收费、是否收订单服务费）；阿里权益商品归属依赖待确认 6。确认后更新文案。'] ] },
+    { k: 'faq', title: '常见问题', secs: [
+      ['规则', '五条，默认展开第一条「迁移后我需要补什么」。文案随待确认事项定稿后更新。'],
+      ['埋点', 'upgrade_page_view、upgrade_faq_open(q)。'] ] }
+  ]; }
+  prdCards() { return this.prdBaseCards(); }
+}
+</script>
+</body>
+</html>
